@@ -11,7 +11,7 @@
       <a-button type="primary" @click="onSubmit">下载</a-button>
     </a-form-item>
   </a-form>
-  <a id="download" :href="'/qiezi/api/application/download?key=' + form.key + '&secret=' + form.secret" download class="download-a">download</a>
+  <a id="download" target="_blank" :href="'/qiezi/api/application/download?key=' + form.key + '&secret=' + form.secret" class="download-a">download</a>
 </template>
 
 <script setup>

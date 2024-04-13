@@ -2,3 +2,4 @@ data/maven/mavenRep
 qiezi_front/yarn.lock
 .idea
 syncFile.sh
+.env
