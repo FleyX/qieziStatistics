@@ -10,10 +10,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/xuri/excelize/v2"
 
 	"qiezi/internal/database"
 	"qiezi/internal/testdb"
@@ -207,10 +210,46 @@ func TestProcessLifecycle(t *testing.T) {
 	third := start("1h")
 	ready()
 	checkVisit("192.0.2.2", 4, 2)
+	// Export before the next periodic flush, then compare after a full restart.
+	report := func() [][][]string {
+		t.Helper()
+		body := get("/qiezi/api/application/download?key=abc&secret=secret", "", 200)
+		book, err := excelize.OpenReader(strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer book.Close()
+		var sheets [][][]string
+		for _, name := range []string{"站点数据", "站点日数据", "页面数据"} {
+			rows, err := book.GetRows(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sheets = append(sheets, rows)
+		}
+		return sheets
+	}
+	before := report()
+	if !persisted(4, 2) || !reflect.DeepEqual(before[0], [][]string{{"站点名称", "站点地址", "PV", "UV"}, {"blog", "example.org", "4", "2"}}) {
+		t.Fatalf("before restart: %v", before)
+	}
 	if err := third.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)
 	}
 	if err := third.Wait(); err != nil || !persisted(4, 2) {
 		t.Fatalf("restart: %v", err)
+	}
+	fourth := start("1h")
+	ready()
+	if after := report(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("report changed after restart: %v -> %v", before, after)
+	}
+	// Keep a pending visit for the SIGINT shutdown path.
+	checkVisit("192.0.2.2", 5, 2)
+	if err := fourth.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	if err := fourth.Wait(); err != nil || !persisted(5, 2) {
+		t.Fatalf("save on interrupt: %v", err)
 	}
 }

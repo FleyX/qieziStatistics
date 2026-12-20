@@ -52,8 +52,7 @@ func TestLegacySiteAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHandler(db, true)
-	h.onRegister = store.AddSite
+	h := newHandler(db, true, store)
 	h.codes.now = func() time.Time { return now }
 	mux := http.NewServeMux()
 	h.routes(mux)

@@ -5,12 +5,16 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"qiezi/internal/statistics"
 )
 
 const systemError = "系统异常，请稍后重试"
@@ -21,21 +25,20 @@ type Credentials struct {
 }
 
 type handler struct {
-	db         *pgxpool.Pool
-	enabled    bool
-	codes      captchas
-	onRegister func(string, int64)
+	db      *pgxpool.Pool
+	enabled bool
+	codes   captchas
+	store   *statistics.Store
 }
 
-func RegisterRoutes(mux *http.ServeMux, db *pgxpool.Pool, enabled bool, onRegister func(string, int64)) {
-	h := newHandler(db, enabled)
-	h.onRegister = onRegister
-	h.routes(mux)
+func RegisterRoutes(mux *http.ServeMux, db *pgxpool.Pool, enabled bool, store *statistics.Store) {
+	newHandler(db, enabled, store).routes(mux)
 }
 
-func newHandler(db *pgxpool.Pool, enabled bool) *handler {
+func newHandler(db *pgxpool.Pool, enabled bool, store *statistics.Store) *handler {
 	return &handler{
 		db:      db,
+		store:   store,
 		enabled: enabled,
 		codes:   captchas{now: time.Now, expires: make(map[string]time.Time)},
 	}
@@ -45,6 +48,7 @@ func (h *handler) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /qiezi/api/captcha/sign", h.captcha)
 	mux.HandleFunc("POST /qiezi/api/application/sign", h.sign)
 	mux.HandleFunc("POST /qiezi/api/application/check", h.check)
+	mux.HandleFunc("GET /qiezi/api/application/download", h.download)
 }
 
 type result struct {
@@ -109,9 +113,7 @@ func (h *handler) sign(w http.ResponseWriter, r *http.Request) {
 		respond(w, result{Message: systemError})
 		return
 	}
-	if h.onRegister != nil {
-		h.onRegister(credentials.Key, id)
-	}
+	h.store.AddSite(credentials.Key, id)
 	respond(w, result{Code: 1, Data: credentials})
 }
 
@@ -138,9 +140,19 @@ func (h *handler) check(w http.ResponseWriter, r *http.Request) {
 }
 
 func Check(ctx context.Context, db *pgxpool.Pool, credentials Credentials) (bool, error) {
-	var ok bool
-	err := db.QueryRow(ctx, `SELECT EXISTS(
-		SELECT 1 FROM sites WHERE lower(key)=lower($1) AND lower(secret)=lower($2)
-	)`, credentials.Key, credentials.Secret).Scan(&ok)
-	return ok, err
+	_, err := siteID(ctx, db, credentials)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func siteID(ctx context.Context, db *pgxpool.Pool, credentials Credentials) (int64, error) {
+	if strings.TrimSpace(credentials.Key) == "" || strings.TrimSpace(credentials.Secret) == "" {
+		return 0, pgx.ErrNoRows
+	}
+	var id int64
+	err := db.QueryRow(ctx, `SELECT id FROM sites WHERE lower(key)=lower($1) AND lower(secret)=lower($2)`,
+		credentials.Key, credentials.Secret).Scan(&id)
+	return id, err
 }

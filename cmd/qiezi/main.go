@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"qiezi/internal/database"
+	"qiezi/internal/sdk"
 	"qiezi/internal/sites"
 	"qiezi/internal/statistics"
 )
@@ -98,7 +99,8 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("restore statistics: %w", err)
 	}
-	sites.RegisterRoutes(mux, db, enabled, store.AddSite)
+	sdk.RegisterRoutes(mux)
+	sites.RegisterRoutes(mux, db, enabled, store)
 	store.RegisterRoutes(mux, proxies)
 	ready.Store(true)
 
