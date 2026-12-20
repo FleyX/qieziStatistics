@@ -1,0 +1,3 @@
+ALTER TABLE sites
+    ADD COLUMN pv bigint NOT NULL DEFAULT 0,
+    ADD COLUMN uv bigint NOT NULL DEFAULT 0;
