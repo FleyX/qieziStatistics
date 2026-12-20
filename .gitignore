@@ -3,3 +3,5 @@ qiezi_front/yarn.lock
 .idea
 syncFile.sh
 .env
+
+/bin/

@@ -154,9 +154,15 @@ func TestProcessLifecycle(t *testing.T) {
 	release := lock("page_visitors")
 	first := start("100ms")
 	get("/health", "", 503)
+	if err := healthcheck(addr); err == nil {
+		t.Fatal("container probe succeeded during recovery")
+	}
 	get(visit, "192.0.2.1", 503)
 	release()
 	ready()
+	if err := healthcheck(addr); err != nil {
+		t.Fatal(err)
+	}
 	checkVisit("192.0.2.1", 1, 1)
 	eventually(t, func() bool { return persisted(1, 1) })
 	release = lock("statistics_checkpoint")

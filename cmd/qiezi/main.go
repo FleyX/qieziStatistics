@@ -21,6 +21,7 @@ import (
 	"qiezi/internal/sdk"
 	"qiezi/internal/sites"
 	"qiezi/internal/statistics"
+	"qiezi/qiezi_front"
 )
 
 func main() {
@@ -37,6 +38,11 @@ func env(key, fallback string) string {
 }
 
 func run() error {
+	listenAddr := env("LISTEN_ADDR", ":8080")
+	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
+		return healthcheck(listenAddr)
+	}
+
 	enabled := true
 	if value, ok := os.LookupEnv("REGISTRATION_ENABLED"); ok {
 		var err error
@@ -70,7 +76,7 @@ func run() error {
 	}
 	defer db.Close()
 
-	listener, err := net.Listen("tcp", env("LISTEN_ADDR", ":8080"))
+	listener, err := net.Listen("tcp", listenAddr)
 	if err != nil {
 		return err
 	}
@@ -104,6 +110,7 @@ func run() error {
 		return fmt.Errorf("restore statistics: %w", err)
 	}
 	mux.HandleFunc("GET /qiezi/api/config", config.serve)
+	frontend.RegisterRoutes(mux)
 	sdk.RegisterRoutes(mux)
 	sites.RegisterRoutes(mux, db, enabled, store)
 	store.RegisterRoutes(mux, proxies)
@@ -151,4 +158,27 @@ func flush(ctx context.Context, store *statistics.Store) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return store.Flush(ctx)
+}
+
+// The scratch image uses the service binary itself as its HTTP probe.
+func healthcheck(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	if host == "" || host == "0.0.0.0" {
+		host = "127.0.0.1"
+	} else if host == "::" {
+		host = "::1"
+	}
+	client := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{}}
+	resp, err := client.Get("http://" + net.JoinHostPort(host, port) + "/health")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return errors.New(resp.Status)
+	}
+	return nil
 }

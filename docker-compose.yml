@@ -1,38 +1,14 @@
-version: "2"
 services:
-  qiezi_front:
-    image: nginx
-    networks:
-      - qiezi_statistic
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./data/timezone:/etc/timezone
-      - ./qiezi_front/dist:/opt/dist
-      - ./data/nginx/nginx.conf:/etc/nginx/nginx.conf
+  qiezi:
+    image: ${QIEZI_IMAGE:-qiezi:local}
     ports:
-      - ${NGINX_PORT}:8080
-
-  qiezi_backend:
-    image: openjdk:11-slim
-    networks:
-      - qiezi_statistic
-    volumes:
-      - /etc/localtime:/etc/localtime
-      - ./data/timezone:/etc/timezone
-      - ./qieziBackend/target/backend-0.0.1-SNAPSHOT.jar:/opt/app/service.jar
-    working_dir: /opt/app
-    command:
-      - /bin/bash
-      - -c
-      - |
-        sleep 5 && \
-        java -jar -Dspring.profiles.active=prd \
-        -Dmybatis.configuration.log-impl=org.apache.ibatis.logging.nologging.NoLoggingImpl \
-        -Dspring.datasource.user='${MYSQL_USER}' \
-        -Dspring.datasource.password='${MYSQL_PASSWORD}' \
-        -Dspring.datasource.url=jdbc:mysql://${MYSQL_ADDRESS}/qiezi?useUnicode=true\&characterEncoding=utf-8\&useSSL=false\&useJDBCCompliantTimezoneShift=true\&useLegacyDatetimeCode=false\&serverTimezone=UTC \
-        -Dspring.redis.host=${REDIS_HOST} \
-        -Dspring.redis.port=${REDIS_PORT} \
-        service.jar
-networks:
-  qiezi_statistic:
+      - "${QIEZI_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?请设置外部 PostgreSQL 18 连接串}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SITE_KEY: ${SITE_KEY:-}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      STATISTICS_TIMEZONE: ${STATISTICS_TIMEZONE:-Asia/Shanghai}
+      FLUSH_INTERVAL: ${FLUSH_INTERVAL:-30s}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    stop_grace_period: 1m

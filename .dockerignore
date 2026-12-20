@@ -1,0 +1,17 @@
+**
+!go.mod
+!go.sum
+!cmd/qiezi/*.go
+!internal/**/*.go
+!internal/database/*.sql
+!internal/sdk/qiezijs/1.0/*.js
+!qiezi_front/*.go
+!qiezi_front/package.json
+!qiezi_front/package-lock.json
+!qiezi_front/index.html
+!qiezi_front/tsconfig.json
+!qiezi_front/vite.config.ts
+!qiezi_front/src/**
+!qiezi_front/public/**
+**/*_test.go
+**/.env*
