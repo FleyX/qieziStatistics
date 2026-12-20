@@ -8,9 +8,10 @@ const custom = "https://stats.test";
 const config = (options) => ({ CONFIG: { web_analytics: { qieziStatistics: options } } });
 
 async function run(browser) {
-  let pv = 0;
+  const initial = process.argv[3] ? JSON.parse(process.argv[3]) : {};
+  let pv = initial.pv ?? 0;
   for (const file of ["qiezi_statistic.js", "qiezi_statistic.min.js"]) {
-    let pagePv = 0;
+    let pagePv = initial[file] ?? 0;
     for (const [settings, service, notAdd] of [
       [{ qieziStatisticKey: "test" }, standard, "false"],
       [{ qieziStatisticHost: custom, qieziStatisticKey: "test" }, custom, "false"],
@@ -49,7 +50,7 @@ async function run(browser) {
       assert.deepEqual(Object.fromEntries(requests[1].searchParams), {
         callBack: "qieziStatisticHtmlCallBack", key: "test", path, notAdd,
       });
-      for (const [id, value] of Object.entries({ HostPvValue: pv, HostUvValue: 1, PostPv: pagePv })) {
+      for (const [id, value] of Object.entries({ HostPvValue: pv, HostUvValue: (initial.uv ?? 0) + 1, PostPv: pagePv })) {
         const element = page.locator("#qieziStatisticHtml" + id);
         await element.waitFor({ state: "visible" });
         assert.equal(await element.innerText(), String(value));

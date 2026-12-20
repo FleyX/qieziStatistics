@@ -87,7 +87,8 @@ func (s *Store) rollDay() {
 	}
 }
 
-func pathname(path string) string {
+// Pathname returns the page identifier used for visits and historical imports.
+func Pathname(path string) string {
 	if strings.Contains(path, "://") {
 		if u, err := url.Parse(path); err == nil && (u.Scheme == "http" || u.Scheme == "https") {
 			path = u.EscapedPath()
@@ -104,7 +105,7 @@ func pathname(path string) string {
 
 // Visit linearizes day selection, both UV decisions and the returned totals.
 func (s *Store) Visit(key, path string, ip netip.Addr, notAdd bool) (Result, bool) {
-	path = pathname(path)
+	path = Pathname(path)
 	key = strings.ToLower(key)
 	s.mu.Lock()
 	defer s.mu.Unlock()

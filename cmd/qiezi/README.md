@@ -29,7 +29,7 @@
 
 导出先校验凭证，等待 `Store.Flush(ctx)` 成功，再用一个只读的 `REPEATABLE READ` 事务查询所有工作表。这样能包含调用前已完成的访问，后续批次也不会让不同工作表读到不同版本。
 
-数据库迁移脚本位于 `internal/database`，按三位序号追加。版本 1 建立站点及凭证表，版本 2 为已有站点补充初值为零的累计 PV、UV，版本 3 添加页面、每日统计、去重记录和批次标识。该升级流程只处理本服务管理的 PostgreSQL 结构，不读取旧 MySQL。
+数据库迁移脚本位于 `internal/database`，按三位序号追加。版本 1 建立站点及凭证表，版本 2 为已有站点补充初值为零的累计 PV、UV，版本 3 添加页面、每日统计、去重记录和批次标识。该升级流程只处理本服务管理的 PostgreSQL 结构。旧 MySQL 数据请按[停机迁移与核验说明](../qiezi-migrate/README.md)单独导入。
 
 运行 `go test -race -count=1 ./...` 前，在同一本地 PostgreSQL 18 实例上准备 `qiezi_test`。测试固定连接该库，忽略 `DATABASE_URL`，仅清理各自新建的随机 schema。
 
