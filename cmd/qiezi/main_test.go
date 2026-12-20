@@ -1,0 +1,216 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"qiezi/internal/database"
+	"qiezi/internal/testdb"
+)
+
+func eventually(t *testing.T, condition func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if condition() {
+			return
+		}
+	}
+	t.Fatal("timed out")
+}
+
+func TestProcessLifecycle(t *testing.T) {
+	db := testdb.Open(t)
+	ctx := t.Context()
+	if err := database.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	execute := func(sql string) {
+		t.Helper()
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execute("INSERT INTO sites(key,secret,name,host) VALUES ('abc','secret','blog','example.org')")
+	cfg := db.Config()
+	dsn := cfg.ConnString() + "&search_path=" + cfg.ConnConfig.RuntimeParams["search_path"]
+	bin := filepath.Join(t.TempDir(), "qiezi")
+	if out, err := exec.CommandContext(ctx, "go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %s %v", out, err)
+	}
+
+	var addr string
+	var logs func() string
+	start := func(interval string) *exec.Cmd {
+		t.Helper()
+		timeout, cancel := context.WithTimeout(ctx, 20*time.Second)
+		t.Cleanup(cancel)
+		cmd := exec.CommandContext(timeout, bin)
+		cmd.Env = append(os.Environ(), "DATABASE_URL="+dsn, "LISTEN_ADDR=127.0.0.1:0", "REGISTRATION_ENABLED=false",
+			"TRUSTED_PROXIES=127.0.0.1/32", "FLUSH_INTERVAL="+interval, "STATISTICS_TIMEZONE=")
+		output, err := os.CreateTemp(t.TempDir(), "server")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer output.Close()
+		cmd.Stderr = output
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		readLog := func() string { b, _ := os.ReadFile(output.Name()); return string(b) }
+		logs = readLog
+		t.Cleanup(func() {
+			if cmd.ProcessState == nil {
+				cmd.Process.Kill()
+				cmd.Wait()
+			}
+			if t.Failed() {
+				t.Log(readLog())
+			}
+		})
+		eventually(t, func() bool {
+			_, line, ok := strings.Cut(readLog(), "listening on ")
+			addr, _, _ = strings.Cut(line, "\n")
+			return ok && addr != ""
+		})
+		return cmd
+	}
+
+	const visit = "/qiezi/api/application/visit?callBack=cb&key=abc&path=/a"
+	client := &http.Client{Timeout: 2 * time.Second}
+	get := func(path, ip string, status int) string {
+		t.Helper()
+		req, err := http.NewRequest("GET", "http://"+addr+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Real-IP", ip)
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != status {
+			t.Fatalf("get %s: %d %q %v", path, res.StatusCode, body, err)
+		}
+		return string(body)
+	}
+	ready := func() {
+		eventually(t, func() bool {
+			res, err := client.Get("http://" + addr + "/health")
+			if err != nil {
+				return false
+			}
+			defer res.Body.Close()
+			body, _ := io.ReadAll(res.Body)
+			return res.StatusCode == 200 && string(body) == "ready\n"
+		})
+	}
+	persisted := func(pv, uv int) bool {
+		var ok bool
+		err := db.QueryRow(ctx, `SELECT s.pv=$1 AND s.uv=$2 AND p.pv=$1 AND p.uv=$2 AND
+            (SELECT count(*) FROM page_visitors)=$2 FROM sites s JOIN pages p ON s.id=p.site_id`, pv, uv).Scan(&ok)
+		return err == nil && ok
+	}
+	lock := func(table string) func() {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		unlock := func() { tx.Rollback(context.Background()) }
+		t.Cleanup(unlock)
+		if _, err := tx.Exec(ctx, "LOCK TABLE "+table+" IN ACCESS EXCLUSIVE MODE"); err != nil {
+			t.Fatal(err)
+		}
+		return unlock
+	}
+	checkVisit := func(ip string, pv, uv int) {
+		t.Helper()
+		got := get(visit, ip, 200)
+		if !strings.Contains(got, fmt.Sprintf(`cb({"totalPv":%d,"totalUv":%d,"pagePv":%d,"pageUv":%d})`, pv, uv, pv, uv)) {
+			t.Fatal(got)
+		}
+	}
+
+	// Block just this schema's recovery and prove the listener is gated.
+	release := lock("page_visitors")
+	first := start("100ms")
+	get("/health", "", 503)
+	get(visit, "192.0.2.1", 503)
+	release()
+	ready()
+	checkVisit("192.0.2.1", 1, 1)
+	eventually(t, func() bool { return persisted(1, 1) })
+	release = lock("statistics_checkpoint")
+	checkVisit("192.0.2.2", 2, 2)
+	if err := first.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	first.Wait()
+	release()
+
+	second := start("1h")
+	ready()
+	checkVisit("192.0.2.1", 2, 1)
+
+	// Leave one request body unfinished so net/http cannot finish its response.
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: localhost\r\nX-Real-IP: 192.0.2.2\r\nContent-Length: 1\r\n\r\n", visit)
+	eventually(t, func() bool { return strings.Contains(get(visit+"&notAdd=true", "", 200), `"totalPv":3,"totalUv":2`) })
+	execute("ALTER TABLE sites ADD CONSTRAINT pause_writes CHECK (pv < 2)")
+	if err := second.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		c, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)
+		if err != nil {
+			return true
+		}
+		c.Close()
+		return false
+	})
+	if !persisted(1, 1) || strings.Contains(logs(), "save on shutdown") {
+		t.Fatal("flushed before draining")
+	}
+	fmt.Fprint(conn, "x")
+	response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(response.Body)
+	response.Body.Close()
+	if err != nil || !strings.Contains(string(body), `"pagePv":3,"pageUv":2`) {
+		t.Fatalf("in flight: %s, %v", body, err)
+	}
+	eventually(t, func() bool { return strings.Contains(logs(), "save on shutdown") })
+	execute("ALTER TABLE sites DROP CONSTRAINT pause_writes")
+	if err := second.Wait(); err != nil || !persisted(3, 2) {
+		t.Fatalf("shutdown save: %v", err)
+	}
+
+	third := start("1h")
+	ready()
+	checkVisit("192.0.2.2", 4, 2)
+	if err := third.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	if err := third.Wait(); err != nil || !persisted(4, 2) {
+		t.Fatalf("restart: %v", err)
+	}
+}

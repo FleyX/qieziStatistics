@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"qiezi/internal/database"
+	"qiezi/internal/statistics"
 	"qiezi/internal/testdb"
 )
 
@@ -46,7 +48,12 @@ func TestLegacySiteAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
+	store, err := statistics.Restore(t.Context(), db, time.UTC, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	h := newHandler(db, true)
+	h.onRegister = store.AddSite
 	h.codes.now = func() time.Time { return now }
 	mux := http.NewServeMux()
 	h.routes(mux)
@@ -101,6 +108,12 @@ func TestLegacySiteAPI(t *testing.T) {
 		return Credentials{Key: match[1], Secret: match[2]}
 	}
 	first, second := register(), register()
+	if got, ok := store.Visit(first.Key, "/", netip.MustParseAddr("192.0.2.1"), false); !ok || got.TotalPV != 1 {
+		t.Fatalf("new key unavailable: %+v", got)
+	}
+	if err := store.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if first.Key == second.Key || first.Secret == second.Secret {
 		t.Fatal("same-domain registrations shared credentials")
 	}
@@ -120,7 +133,7 @@ func TestLegacySiteAPI(t *testing.T) {
 	post(t, mux, "sign", fmt.Sprintf(form, code), `{"code":0,"message":"注册已关闭"}`)
 	post(t, mux, "check", fmt.Sprintf(check, second.Key, second.Secret), valid)
 	var total, matches int
-	err := db.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE name='我的博客' AND host='example.org') FROM sites`).Scan(&total, &matches)
+	err = db.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE name='我的博客' AND host='example.org') FROM sites`).Scan(&total, &matches)
 	if err != nil || total != 2 || matches != 2 {
 		t.Fatalf("unexpected rows: %d, matching %d, err %v", total, matches, err)
 	}

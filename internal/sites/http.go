@@ -21,13 +21,16 @@ type Credentials struct {
 }
 
 type handler struct {
-	db      *pgxpool.Pool
-	enabled bool
-	codes   captchas
+	db         *pgxpool.Pool
+	enabled    bool
+	codes      captchas
+	onRegister func(string, int64)
 }
 
-func RegisterRoutes(mux *http.ServeMux, db *pgxpool.Pool, enabled bool) {
-	newHandler(db, enabled).routes(mux)
+func RegisterRoutes(mux *http.ServeMux, db *pgxpool.Pool, enabled bool, onRegister func(string, int64)) {
+	h := newHandler(db, enabled)
+	h.onRegister = onRegister
+	h.routes(mux)
 }
 
 func newHandler(db *pgxpool.Pool, enabled bool) *handler {
@@ -99,11 +102,15 @@ func (h *handler) sign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	credentials := Credentials{Key: token(), Secret: token()}
-	_, err := h.db.Exec(r.Context(), "INSERT INTO sites(key, secret, name, host) VALUES ($1,$2,$3,$4)",
-		credentials.Key, credentials.Secret, body.Name, body.Host)
+	var id int64
+	err := h.db.QueryRow(r.Context(), "INSERT INTO sites(key, secret, name, host) VALUES ($1,$2,$3,$4) RETURNING id",
+		credentials.Key, credentials.Secret, body.Name, body.Host).Scan(&id)
 	if err != nil {
 		respond(w, result{Message: systemError})
 		return
+	}
+	if h.onRegister != nil {
+		h.onRegister(credentials.Key, id)
 	}
 	respond(w, result{Code: 1, Data: credentials})
 }
