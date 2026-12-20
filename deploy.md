@@ -1,70 +1,107 @@
 # 单实例部署茄子统计
 
-一个 Go 进程在 8080 端口提供官网、管理页、1.0 脚本和 API。只需外部 PostgreSQL 18。提前创建数据库并为服务账号授予目标 schema 的建表和升级权限。容器内的 localhost 指向容器自身，请使用容器可达的数据库地址。
+同一个 Go 进程在 8080 端口提供官网、管理页、JS SDK 1.0 和 API。只需外部 PostgreSQL 18。镜像内没有数据库，直接访问无需 Nginx。**同一个库只运行一个服务实例**，Docker 与 Compose 任选其一。
 
-## 准备运行时配置
+已有 Java 版数据请先按[停机迁移指南](cmd/qiezi-migrate/README.md)演练和核验。旧版环境文件与新配置不兼容，升级前在仓库外安全备份原配置和数据。新版尚未正式发布，以下从当前源码构建。
 
-在仓库根目录执行命令。将示例地址和账号替换为实际值，连接串里的用户名和密码需要 URL 编码。示例使用受系统信任的 TLS 证书。请用部署环境的密钥管理机制注入真实凭证，不要提交到仓库。
+## 准备数据库和镜像
 
-```sh
-export DATABASE_URL='postgres://qiezi:CHANGE_ME@db.example.org:5432/qiezi?sslmode=verify-full'
-export PUBLIC_URL='https://stats.example.org'
-export SITE_KEY=''
+1. 安装支持 BuildKit 的 Docker，使用 Compose 时安装支持 `up --wait` 的 Compose 插件。无需在宿主机安装 Go 或 Node.js。
+2. 在 PostgreSQL 18 上准备独立的空库和服务账号。例如管理员在 `psql` 中执行下列命令，交互设置新密码。允许服务所在网络连接，服务账号须有目标 schema 的建表、升级和读写权限。
+
+```sql
+CREATE ROLE qiezi LOGIN;
+\password qiezi
+CREATE DATABASE qiezi OWNER qiezi;
 ```
 
-`PUBLIC_URL` 只填协议、域名和可选端口。直接访问本机时可留空，网页会使用当前来源。开启本站统计时填写已注册的站点 Key，切勿填写站点 Secret。更多配置见 [Go 服务说明](cmd/qiezi/README.md)。
-
-## 本地构建
-
-安装 Go 1.25+、Node.js 22.12+ 和 npm。构建脚本先安装锁定的依赖、执行类型检查和 Vite 构建，再将前端产物嵌入可独立运行的二进制。
-
-```sh
-./build.sh
-./bin/qiezi
-```
-
-纯后端开发和测试可直接执行 `go run ./cmd/qiezi` 和 `go test ./...`，无需构建前端。构建前端后可用 `go test -tags frontend ./...` 验证内嵌资源。测试需要本机独立的 `qiezi_test`，见 [Go 服务说明](cmd/qiezi/README.md)。
-
-## 构建镜像
-
-使用 Docker BuildKit 从源码构建，无需先执行本地构建脚本。构建阶段使用构建机架构，支持交叉编译 linux/amd64 和 linux/arm64。
+在仓库根目录构建镜像并创建仅本机使用的配置文件。已有 `.env` 时先核对内容再编辑，避免覆写。
 
 ```sh
 docker build -t qiezi:local .
+umask 077
+cp -n .env.example .env
 ```
 
-以下两种方式任选其一，同一数据库只运行一个服务实例。
+编辑 `.env`，将 `DATABASE_URL` 改成容器可达的地址。容器内的 `localhost` 指向自身。用户名和密码做 URL 百分号编码。示例使用受系统信任的证书，数据库域名须匹配证书。不要提交凭证。若用密钥管理服务，直接注入对应环境变量。
 
-### Docker
+```ini
+DATABASE_URL=postgres://qiezi:CHANGE_ME@db.example.org:5432/qiezi?sslmode=verify-full
+```
+
+首次可保留其余[示例设置](.env.example)。`PUBLIC_URL` 为空时网页使用浏览器当前来源。对外发布时可指定如 `https://stats.example.org`，不带路径。若要显示官网和管理页自身的访问量，先注册站点，再将公开 Key 写入 `SITE_KEY`，切勿填入 Secret。私有部署可在注册完成后设置 `REGISTRATION_ENABLED=false`。见[完整配置与默认值](cmd/qiezi/README.md)。
+
+## Docker
 
 ```sh
-docker run -d --name qiezi --stop-timeout 60 -p 8080:8080 \
-  -e DATABASE_URL -e PUBLIC_URL -e SITE_KEY qiezi:local
+docker run -d --name qiezi --stop-timeout 60 -p 127.0.0.1:8080:8080 \
+  --env-file .env qiezi:local
+docker logs qiezi
 ```
 
-修改配置后执行 `docker stop qiezi` 和 `docker rm qiezi`，再用新环境变量执行上面的启动命令。
+修改配置后执行 `docker stop qiezi`，确认正常保存并退出后 `docker rm qiezi`，再运行上面的启动命令。单纯 restart 不会重新读取文件。
 
-### Docker Compose
+## Docker Compose
 
 ```sh
 docker compose up -d --wait
+docker compose ps
+docker compose logs qiezi
 ```
 
-默认使用上面构建的 `qiezi:local`，可用 `QIEZI_IMAGE` 指定其他镜像，用 `QIEZI_PORT` 修改宿主端口。更换部署地址或数据库凭证后重新执行 `docker compose up -d --wait` 即可，无需重建镜像。停止用 `docker compose down`。
+[Compose 文件](docker-compose.yml)通过 `.env` 插值，当前 shell 同名变量优先。镜像默认 `qiezi:local`，用 `QIEZI_IMAGE` 覆盖。宿主端口 `QIEZI_PORT` 默认 `8080`（所有接口），示例明确设为 `127.0.0.1:8080`，仅供本机或同机代理访问。两个变量只控制 Compose。保持容器内端口 8080。更新配置后重新执行 `docker compose up -d --wait`，无需重建镜像。停止用 `docker compose down`。
 
-## 验证和升级
-
-首次启动自动初始化空库。升级前备份数据库，正常停止旧实例后再启动新版本。服务会逐版升级受支持的 PostgreSQL 结构并恢复当日去重记录。旧 MySQL 数据请按[停机迁移说明](cmd/qiezi-migrate/README.md)单独处理。
+## 验证
 
 ```sh
-curl -i http://localhost:8080/health
-curl -fsS http://localhost:8080/qiezi/api/config
-curl -fsS http://localhost:8080/qiezijs/1.0/qiezi_statistic.min.js
+curl -i http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:8080/qiezi/api/config
+curl -fsS http://127.0.0.1:8080/qiezijs/1.0/qiezi_statistic.min.js
 ```
 
-恢复期间所有请求返回 503 和 `recovering`。健康检查返回 200 和 `ready` 后，访问 [官网](http://localhost:8080/) 或 [管理页](http://localhost:8080/manage/)，按[接入教程](qiezi_front/README.md)验证计数。
+初始化和恢复期间返回 503 和 `recovering`，完成后健康检查返回 200 和 `ready`。若进程退出，查看日志，检查数据库地址、证书、权限和配置格式。打开[首页](http://127.0.0.1:8080/)与[管理页](http://127.0.0.1:8080/manage/)，按[接入教程](qiezi_front/README.md#接入网站)注册、刷新计数并下载工作簿。改变宿主端口后同步调整验证地址。
 
-正常停止时服务先处理在途请求并保存剩余统计。示例给容器 60 秒退出，若数据库不可用，请先恢复数据库或延长停止等待时间。超时强杀可能丢失上次成功保存后的访问。
+## 反向代理
+
+可选。以下为同机 Nginx 直接面向访客的 HTTPS 配置，放入 `http` 块内。替换域名和证书路径，执行 `nginx -t` 通过后重载。保留根路径和查询参数，禁用接口缓存；下载 URL 含 Secret，应同时检查上游、错误日志和监控的脱敏策略。
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name stats.example.org;
+    ssl_certificate /etc/nginx/fullchain.pem;
+    ssl_certificate_key /etc/nginx/key.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_cache off;
+        access_log off;
+    }
+}
+```
+
+将 `TRUSTED_PROXIES` 设为 **Go 实际看到的代理对端** 的 CIDR。例如代理和服务直接通过回环通信时填 `127.0.0.1/32`。经过容器端口映射时可能看到网桥网关，请按实际网络确认，并限制直连来源。不要信任所有地址。若存在多层代理，最外层覆盖来访者自带的转发头，内层逐跳追加真实对端 IP，配置所有可信跳点。用两个不同出口 IP 访问同一示例页面，确认各计一个 UV；同一出口修改客户端转发头不应增加 UV。
+
+## 停机与升级
+
+1. 记录当前镜像、配置、统计时区及样本计数。暂停入口，检查保存日志和数据库可用性，正常停止旧实例，确认成功退出后备份 PostgreSQL（如使用 `pg_dump -Fc`）并验证可恢复性。
+2. 构建新镜像或选用已发布的固定版本，沿用原数据库、时区和公开地址。按上述方式只启动一个实例。服务自动初始化空库或按版本升级受支持的 PostgreSQL 表并恢复当日去重。不要手动修改 `schema_migrations`。
+3. 等待就绪，用[只读访问](docs/api.md#访问统计)和 Excel 比对历史数据，再开放流量。同日原 IP 重访同一路径只增加 PV。升级失败时保留日志，停止新实例，使用备份恢复匹配旧版本的库和配置再回退。放流后须先另行保存和核对新增数据。
+
+正常停机收到 SIGTERM 后，服务等待在途请求完成并重试保存直至成功。Docker 和 Compose 示例给出 60 秒宽限期。若数据库故障或积压较多，应先恢复写入或延长宽限期，避免超时强杀。**异常退出可能丢失上次成功保存后的全部未写入访问和相应去重状态**。默认每 30 秒尝试一次保存，故障期间可能远超 30 秒。健康检查表示可以在内存计数，仍需监控保存失败和内存占用。
+
+## 本地构建双架构制品
+
+只需宿主机架构时用上面的 `docker build` 即可。需要在发布前检查两种架构时，使用支持多平台和 OCI 导出的 Buildx 构建器。以下命令只生成本地归档，不会推送。
+
+```sh
+mkdir -p bin
+docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+  --output type=oci,dest=bin/image.tar .
+```
 
 ## GitHub Actions 验证与发布
 

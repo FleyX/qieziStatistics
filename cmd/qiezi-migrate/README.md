@@ -4,7 +4,7 @@
 
 ## 1. 准备与停机
 
-1. 在仓库根目录用 Go 1.25 或更高版本构建 `go build -o qiezi-migrate ./cmd/qiezi-migrate`。先用备份副本演练，估算全表扫描、排序、写入、复核的时间及 PostgreSQL 数据和 WAL 空间。
+1. 在仓库根目录用 Go 1.25 或更高版本构建 `go build -o bin/qiezi-migrate ./cmd/qiezi-migrate`。先用备份副本演练，估算全表扫描、排序、写入、复核的时间及 PostgreSQL 数据和 WAL 空间。
 2. 为导入准备独立的 PostgreSQL 18 空库和可建表、修改表的库所有者。MySQL 账号只授予下列四表的 SELECT 权限。使用受保护的连接，按环境配置 TLS。不要把连接串提交到版本库。
 3. 核对旧 JVM 的统计时区，将新服务的 `STATISTICS_TIMEZONE` 设为相同时区（默认 `Asia/Shanghai`）。建议在**统计时区零点前停写，过零点后切换**。不读取旧 Redis，无法恢复旧服务当天已见过的 IP。白天切换，同一 IP 当天再次访问，站点和页面可能各多计一次 UV。此例外只适用于旧版迁移。
 4. 暂停访问和注册入口，等旧服务异步写入完成，再停止所有旧实例并备份 MySQL。保留旧服务、数据库和原 Redis 供回退。核对源表记录数已稳定，整个导入和复核期间保持两端服务停机。
@@ -18,13 +18,13 @@ umask 077
 read -rs -p 'MYSQL_DSN ' MYSQL_DSN && echo
 read -rs -p 'DATABASE_URL ' DATABASE_URL && echo
 export MYSQL_DSN DATABASE_URL
-./qiezi-migrate > import.log 2>&1 && ./qiezi-migrate -verify > verify.log 2>&1
+./bin/qiezi-migrate > import.log 2>&1 && ./bin/qiezi-migrate -verify > verify.log 2>&1
 status=$?
 unset MYSQL_DSN
 echo "退出码 $status"
 ```
 
-检查本次退出码和日志。导入失败会跳过复核，注意不要误读旧日志。两步均应退出 0，四项差异均为 0，并分别在末尾出现「迁移成功，数据已提交」「核验成功」。复核也可独立执行，设置相同变量后运行 `./qiezi-migrate -verify`，两端均为只读。开始接收新数据后，目标自然会与旧快照不同。
+检查本次退出码和日志。导入失败会跳过复核，注意不要误读旧日志。两步均应退出 0，四项差异均为 0，并分别在末尾出现「迁移成功，数据已提交」「核验成功」。复核也可独立执行，设置相同变量后运行 `./bin/qiezi-migrate -verify`，两端均为只读。开始接收新数据后，目标自然会与旧快照不同。
 
 | MySQL | PostgreSQL | 核对内容（每项均含记录数、PV、UV 合计及逐行值） |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ echo "退出码 $status"
 
 - 非零退出或缺少成功结尾时保持停机。根据报告中每表的差异数、首个异常 ID、日期及字段排查。重复路径按同站点、路径字节完全一致判定。孤立引用、重复页面、非 pathname、非法日期、负数或 UV 大于 PV 等会阻止导入。不要自动合并或丢弃记录，先在备份副本上确认修复方案。
 - 核验失败会回滚本次数据写入，初始化的表结构可以保留。若提交时断线导致结果不确定，先用 `-verify` 复核。切勿清空已有库或强行重复导入，必要时换新空库重试。
-- 通过后用相同的 `DATABASE_URL` 启动一个 [Go 服务](../qiezi/README.md)。等 `/health` 返回 200 和 `ready`，在放流前用旧 Key 和已知路径调用 `visit`（`notAdd=true`），用原凭证校验并下载 Excel，与停机前记录比对。保留原脚本和 API 地址，切换反向代理后观察新访问是否在原值上累计。
+- 通过后用相同的 `DATABASE_URL` 启动一个 [Go 服务](../qiezi/README.md)。等 `/health` 返回 200 和 `ready`，在放流前用旧 Key 和已知路径调用 [`visit`](../../docs/api.md#访问统计)（`notAdd=true`），用原凭证校验并下载 Excel，与停机前记录比对。保留原脚本和 API 地址，切换反向代理后观察新访问是否在原值上累计。
 - 放流前若需回退，停掉新服务，恢复旧服务和原入口。放流后两库不再同步，直接切回会遗漏新访问，须先停写、备份并单独核对新增记录。
 
 ## 回归测试
@@ -52,4 +52,4 @@ echo "退出码 $status"
 QIEZI_MYSQL_TEST=1 go test -race -count=1 ./cmd/qiezi-migrate
 ```
 
-按 [服务测试说明](../qiezi/README.md) 准备 Node.js、Playwright、Chromium 和 `NODE_PATH`，同时设置 `QIEZI_BROWSER_TEST=1` 可在浏览器中用两版原脚本检查迁移后计数。
+按 [完整回归说明](../../CONTRIBUTING.md#完整回归) 准备 Node.js、Playwright、Chromium 和 `NODE_PATH`，同时设置 `QIEZI_BROWSER_TEST=1` 可在浏览器中用两版原脚本检查迁移后计数。
