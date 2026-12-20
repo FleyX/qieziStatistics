@@ -7,10 +7,13 @@
 | `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/qiezi_dev?sslmode=disable` | 仅供本地开发的默认连接。部署时设置独立的 PostgreSQL 连接串与凭证。 |
 | `LISTEN_ADDR` | `:8080` | HTTP 监听地址 |
 | `REGISTRATION_ENABLED` | `true` | 设为 `false` 后重启，拒绝新注册，已有站点仍可统计、校验凭证和下载。 |
+| `PUBLIC_URL` | 空 | 统计服务的公开 HTTP(S) 地址，如 `https://stats.example.org`，可带端口，不带路径、账号、查询参数或片段。默认使用浏览器当前来源。用于本站统计请求和网页接入示例。 |
+| `SITE_KEY` | 空 | 用于官网及管理页的公开站点 Key，留空则隐藏本站统计。请勿填入站点 Secret。 |
 | `STATISTICS_TIMEZONE` | `Asia/Shanghai` | 按指定 IANA 时区的当地零点划分统计日。 |
 | `FLUSH_INTERVAL` | `30s` | 批量保存间隔，使用正数时长，如 `1m`。 |
 | `TRUSTED_PROXIES` | 空 | 可信代理的 CIDR 列表，逗号分隔，如 `127.0.0.1/32,::1/128`。 |
 
+- `GET /qiezi/api/config` 只返回公开的 `registrationEnabled`、`publicUrl`、`siteKey`。配置变更后重启服务并刷新页面即可生效。注册、凭证校验和下载始终使用当前来源。
 - `GET /qiezi/api/captcha/sign` 返回 Base64 编码的 PNG。验证码区分大小写，五分钟有效，成功匹配后失效，重启后清空。
 - `POST /qiezi/api/application/sign` 接收 JSON 字段 `name`、`host`、`code`，返回站点 Key 和站点 Secret。请保存凭证。
 - `POST /qiezi/api/application/check` 接收 JSON 字段 `key`、`secret`。响应中 `code` 为 1 时，`data` 的布尔值表示凭证是否匹配。业务错误返回 `code` 为 0 和 `message`。

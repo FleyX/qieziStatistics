@@ -60,6 +60,7 @@ func TestProcessLifecycle(t *testing.T) {
 		t.Cleanup(cancel)
 		cmd := exec.CommandContext(timeout, bin)
 		cmd.Env = append(os.Environ(), "DATABASE_URL="+dsn, "LISTEN_ADDR=127.0.0.1:0", "REGISTRATION_ENABLED=false",
+			"PUBLIC_URL=https://stats.example.org/", "SITE_KEY=abc",
 			"TRUSTED_PROXIES=127.0.0.1/32", "FLUSH_INTERVAL="+interval, "STATISTICS_TIMEZONE=")
 		output, err := os.CreateTemp(t.TempDir(), "server")
 		if err != nil {
@@ -119,6 +120,9 @@ func TestProcessLifecycle(t *testing.T) {
 			body, _ := io.ReadAll(res.Body)
 			return res.StatusCode == 200 && string(body) == "ready\n"
 		})
+		if got := get("/qiezi/api/config", "", 200); strings.TrimSpace(got) != `{"registrationEnabled":false,"publicUrl":"https://stats.example.org","siteKey":"abc"}` {
+			t.Fatal("unexpected public configuration")
+		}
 	}
 	persisted := func(pv, uv int) bool {
 		var ok bool

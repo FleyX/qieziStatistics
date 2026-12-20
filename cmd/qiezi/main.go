@@ -45,6 +45,10 @@ func run() error {
 			return fmt.Errorf("REGISTRATION_ENABLED: %w", err)
 		}
 	}
+	config, err := readPublicConfig(enabled)
+	if err != nil {
+		return err
+	}
 	zone, err := time.LoadLocation(env("STATISTICS_TIMEZONE", "Asia/Shanghai"))
 	if err != nil {
 		return fmt.Errorf("STATISTICS_TIMEZONE: %w", err)
@@ -99,6 +103,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("restore statistics: %w", err)
 	}
+	mux.HandleFunc("GET /qiezi/api/config", config.serve)
 	sdk.RegisterRoutes(mux)
 	sites.RegisterRoutes(mux, db, enabled, store)
 	store.RegisterRoutes(mux, proxies)
