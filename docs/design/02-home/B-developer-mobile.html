@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B 开发者工具型 · 手机 · 茄子统计首页静态设计稿</title>
+<!-- 仅供方案评审，所有数字均为示例。上线时应从当前部署读取统计，未配置则隐藏数据。 -->
+<style>
+*{box-sizing:border-box} h1,h2,h3,p,ol{margin:0}
+html,body{padding:0!important;margin:0!important;background:transparent!important}
+.sheet{container-type:inline-size;margin:auto}
+.site{color:var(--ink);font:15px/1.55 Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;background:white}
+.ic{height:1.22em;width:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
+.wrap{width:90%;max-width:1140px;margin:auto}
+header .wrap,nav,.brand,nav span,.register,.cta,.cta span,.tag,.file,.file span,.result,.result span,footer .wrap,.metric>div,.sample span,.icon{display:flex;align-items:center;gap:8px}
+header .wrap,footer .wrap,.file,.result{justify-content:space-between}
+header .wrap{height:78px}
+header{border-bottom:1px solid var(--line)}
+.brand{font-weight:900;font-size:23px;letter-spacing:-1px}
+.logo{width:40px;height:42px}
+nav{margin-left:auto;gap:34px;font-weight:500}
+nav span:last-child .ic:last-child{width:14px}
+.register{margin-left:30px;padding:9px 17px;font-weight:600;border:1px solid var(--line);border-radius:var(--round);color:var(--violet)}
+.intro,.sample{display:grid;align-items:center;grid-template-columns:1fr 1.1fr}
+h1{font-size:clamp(40px,5.2cqw,68px);line-height:1.21;font-weight:900;letter-spacing:-.05em}
+h1 span{color:var(--violet);position:relative}
+h1 svg{position:absolute;left:1%;width:96%;bottom:-5%}
+p,small,.metric>div,footer{color:var(--quiet)}
+p{line-height:1.8}
+.intro p{font-size:18px;margin:26px 0}
+.cta{gap:14px}
+.cta span{font-size:17px;font-weight:600;justify-content:center;padding:13px 25px;gap:10px;border-radius:var(--round);border:1px solid var(--line);background:white}
+.cta span:first-child{color:white;background:var(--violet);border-color:var(--violet)}
+.tag{width:max-content;color:var(--violet);font-weight:600;font-size:14px;margin-bottom:16px}
+.stats{display:grid;align-items:center;grid-template-columns:.82fr repeat(3,1fr);text-align:center;padding:32px 0}
+h2{font-size:27px;letter-spacing:-.04em}
+.stat-title small{display:inline-block;font-size:12px;margin-top:6px}
+.metric{text-align:left;padding-left:17%;border-left:1px solid var(--line)}
+.metric>div{font-size:15px;gap:6px}
+.metric .ic,.icon,.sample>div>span,.result b{color:var(--violet)}
+.metric b{display:block;font-size:clamp(30px,3.4cqw,46px);letter-spacing:-.045em;line-height:1.15;margin-top:9px}
+.features{padding:58px 0}
+.features>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6%;margin-top:28px}
+.icon{font-size:21px;justify-content:center;width:48px;height:48px;border-radius:15px;background:#f0ebff}
+h3{font-size:20px;margin:14px 0 7px}
+.sample{grid-template-columns:1fr 1.7fr;gap:6%;padding:52px 0;border-top:1px solid var(--line)}
+.sample p{margin:14px 0 24px}
+.sample>div>span{font-weight:600}
+.editor{overflow:hidden;min-width:0;font-size:14px;box-shadow:0 14px 32px #2311450c;border:1px solid var(--line)}
+.file,.result{padding:14px 22px}
+.copy{border:1px solid var(--line);border-radius:7px;padding:6px 11px;font-weight:bold;font-size:13px}
+.src,.file>span:first-child{font-family:"Liberation Mono",Consolas,monospace}
+.src{padding:18px 0;line-height:1.85;font-size:clamp(11px,1.05cqw,14px)}
+.src>div{display:flex;padding-right:12px}
+.src>div:before{content:attr(data-ln);flex:none;width:3.75em;text-align:center;opacity:.55;user-select:none}
+code{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:inherit;background:transparent;padding:0}
+.src b,.src strong,.src em{font-weight:normal;font-style:normal}
+.result{background:white;padding-block:21px}
+.result small{padding:1px 5px;background:#f2f0f6;border-radius:4px}
+.result b{font-size:18px}
+footer{border-top:1px solid var(--line);font-size:13px}
+footer .wrap{padding:23px 0}
+
+.site{--ink:#1d1931;--violet:#4b2aae;--quiet:#5d5e73;--line:#dddde7;--round:7px}
+header .wrap{height:70px}
+.logo{width:33px}
+.brand{font-size:21px;gap:10px}
+.register{color:white;background:var(--ink)}
+main{background:linear-gradient(#e7e7f099 1px, transparent 1px) center top/42px 42px,linear-gradient(90deg,#e7e7f099 1px, transparent 1px) center top/42px 42px,#f7f8fa}
+.intro{grid-template-columns:41% 56%;gap:3%;padding:64px 0}
+h1{font-size:clamp(40px,4.55cqw,58px)}
+.tag{font:600 14px Consolas,monospace;gap:9px}
+.tag b{font-size:12px;background:#e8e2ff;border-radius:4px;padding:3px 7px}
+.intro p{font-size:16px;margin:20px 0 26px}
+.cta span{font-size:16px;padding:11px 21px}
+ol{padding:0;list-style:none;counter-reset:step;margin-top:34px;position:relative}
+li{display:flex;align-items:center;gap:12px;font-size:14px;position:relative;color:#444057}
+li+li{margin-top:13px}
+li:before{counter-increment:step;content:"0" counter(step);width:26px;height:23px;display:grid;place-items:center;background:white;color:var(--violet);border:1px solid #d9d2eb;border-radius:5px;font:600 12px monospace}
+ol:before{content:"";position:absolute;left:13px;top:8px;bottom:8px;border-left:1px dashed #bab1d2}
+.editor{background:#201a36;color:#ece8ff;box-shadow:0 22px 44px -15px #20174338;border-radius:14px;border-color:#d6d3e1}
+.file{border-bottom:1px solid #ffffff20;background:#2b2444}
+.file .ic{color:#bcacff}
+.copy{background:#443966;border-color:#665989}
+.src{padding:24px 0;line-height:2.12}
+.src em{color:#c4a4ff}.src b{color:#82e6c3}.src strong{color:#ffc68d}
+.src>div:nth-child(5){background:#a287ff20;box-shadow:inset 3px 0 #ad93ff}
+.result{padding:21px 24px;color:var(--ink)}
+.result span:first-child{font-weight:bold}
+.result small{font-weight:400}
+.result span:last-child{border:1px dashed #c8b5f6;background:#f6f3ff;padding:6px 14px;border-radius:5px}
+.stats{background:white;border:1px solid var(--line);border-radius:10px;padding:24px 0}
+h2{font-size:22px}
+.metric{padding-left:16%}
+.metric b{font:600 clamp(26px,2.65cqw,36px)/1.15 "Liberation Mono",Consolas,monospace;letter-spacing:-.06em}
+.metric span,.features h2:before{color:var(--violet);font:600 13px monospace}
+.features h2:before{content:"//";font-size:22px;margin-right:10px}
+.features{padding:46px 0 56px}
+.features>div{gap:16px;margin-top:20px}
+article{background:white;border:1px solid var(--line);padding:24px;border-radius:10px}
+.icon{float:left;width:24px;height:30px;background:none;margin-right:12px}
+h3{margin:0 0 10px;font-size:19px}
+.sheet{width:min(390px,100%)}
+@container (max-width:700px){
+.wrap{width:90%;max-width:460px}
+header .wrap{height:auto;display:grid;grid-template-columns:1fr auto;padding:12px 0 10px;gap:11px}
+nav{grid-area:2/1/3/3;justify-content:space-between;gap:0;width:100%;font-size:13px}
+nav span{gap:3px}
+.brand{font-size:19px;gap:6px}
+.logo{width:31px;height:33px}
+.register{font-size:13px;padding:7px 12px;margin:0}
+.intro,.sample{display:block;padding:32px 0 24px}
+h1{font-size:clamp(32px,10.8cqw,47px)}
+.intro p{font-size:clamp(13px,3.8cqw,16px);margin:16px 0 20px}
+.cta{gap:12px}
+.cta span{font-size:15px;padding:12px 14px;gap:7px}
+.tag{font-size:13px;margin-bottom:12px}
+.stats{padding:17px 0 20px;grid-template-columns:repeat(3,1fr);gap:15px 0;border-radius:14px}
+.stat-title{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;padding:0 16px}
+.stat-title small{margin:0;font-size:11px}
+h2{font-size:19px}
+.metric{text-align:center;padding:0}
+.metric:nth-child(2){border:none}
+.metric>div{font-size:clamp(10px,2.9cqw,13px);gap:3px;justify-content:center}
+.metric .ic{display:none}
+.metric b{font-size:clamp(17px,5.4cqw,26px);margin-top:5px}
+.features,.sample{padding:32px 0}
+.features>div{display:grid;grid-template-columns:1fr;margin-top:22px;gap:22px}
+article{text-align:left}
+.icon{float:left;width:40px;height:40px;font-size:18px;border-radius:12px}
+h3{font-size:16px;margin:0 0 4px}
+p{font-size:14px;line-height:1.7}
+.sample p{margin:10px 0}
+.sample>div>span{font-size:14px;margin-bottom:18px}
+.editor{border-radius:12px}
+.src{font-size:clamp(11px,3.1cqw,13px);padding:14px 0;line-height:1.8}
+.src>div:before{width:2.6em}
+.file,.result{padding:12px;font-size:13px}
+.copy{font-size:12px;gap:5px;padding:6px 9px}
+.result span{gap:4px}
+.result b{font-size:15px}
+.result span:last-child{padding:5px}
+footer .wrap{flex-direction:column;gap:5px;font-size:12px;padding:16px 0}
+
+  .intro{padding:24px 0}.intro p{margin:12px 0 16px}
+  .guide{margin-bottom:18px}.cta span{flex:1}
+  ol{margin-top:18px}li{font-size:clamp(11px,3.28cqw,13px);gap:8px}li+li{margin-top:6px}
+  article{padding:16px}.features>div{gap:10px;margin-top:14px}
+  .icon{width:19px;height:24px;margin-right:10px}
+  }</style>
+<body><div class="sheet"><div class="site"><header><div class="wrap"><div class="brand"><svg class="logo" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#4726a2"/><path fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M11 15 6 20l5 5m18-10 5 5-5 5"/><path fill="#dfd4ff" d="M19 14c-1 5-8 8-5 14 2 5 12 3 12-3l-1-10Z"/><path fill="#ad96ff" d="M20 12q0-4 5-5l-1 5 4 5-6-1-2 3-1-3-4 1Z"/></svg>茄子统计</div><nav><span>接入文档</span><span>核心特性</span><span>数据下载</span><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21.5v-3.3q0-1 .6-1.7C6 16 4 14.6 4 11q0-2 1.6-3.6Q5 6 5.7 4q2 0 3.7 1Q12 4.3 15 5q1.7-1 3.5-1 .6 1.8 0 3.5Q20 9 20 11q0 4.5-5.6 5.5.6.7.6 1.7v3.3M9 19q-4 1-5-1.5-.5-1-1.7-1.2"/></svg>GitHub<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></span></nav><span class="register">注册站点<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span></div></header><main><div class="wrap"><section class="intro"><div class="guide"><div class="tag"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6 1 12l5.5 6m11-12 5.5 6-5.5 6M14 3l-4 18"/></svg> JS SDK <b>v1.0</b></div><h1>几行代码，<br>展示<span>网站访问量</span></h1><p>统计博客和网站的访问量与访客数。<br>升级后，原有接入脚本仍可使用。</p><div class="cta"><span>立即接入<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM5 13h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2v-4q0-2 2-2ZM7 7h1m-1 10h1"/></svg>自托管</span></div><ol><li>注册站点，获取站点 Key</li><li>复制到页脚，用站点 Key 替换 YOUR_KEY</li><li>刷新页面，查看访问量</li></ol></div><section class="editor"><div class="file"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6 1 12l5.5 6m11-12 5.5 6-5.5 6M14 3l-4 18"/></svg> index.html</span><span class="copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM3 15V4q0-2 2-2h10"/></svg>复制代码</span></div><div class="src"><div data-ln="1"><code><em>&lt;span</em> id=<b>"qieziStatisticHtmlPost"</b> style=<b>"display:none"</b><em>&gt;</em></code></div><div data-ln="2"><code>  本页访问量 <em>&lt;b</em> id=<b>"qieziStatisticHtmlPostPv"</b><em>&gt;</em><em>&lt;/b</em><em>&gt;</em> 次</code></div><div data-ln="3"><code><em>&lt;/span</em><em>&gt;</em></code></div><div data-ln="4"><code><em>&lt;script</em><em>&gt;</em></code></div><div data-ln="5"><code>  <strong>window</strong>.qieziStatisticKey = <b>"YOUR_KEY"</b>;</code></div><div data-ln="6"><code><em>&lt;/script</em><em>&gt;</em></code></div><div data-ln="7"><code><em>&lt;script</em> defer</code></div><div data-ln="8"><code>  src=<b>"https://qiezi.fleyx.com/qiezijs/1.0/qiezi_statistic.min.js"</b><em>&gt;</em></code></div><div data-ln="9"><code><em>&lt;/script</em><em>&gt;</em></code></div></div><div class="result"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12-5 22.5 12Q12 29 1.5 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/></svg>显示效果 <small>示例</small></span><span>本页访问量 <b>12,806</b> 次</span></div></section></section><section class="stats"><div class="stat-title"><h2>本站统计</h2><small>设计示例数据</small></div><div class="metric"><div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12-5 22.5 12Q12 29 1.5 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/></svg>站点访问量 <span>PV</span></div><b>128,640</b></div><div class="metric"><div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 20v-1q0-5-6.5-5T2 19v1M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM16 4q6 3.5 0 7m1 3.5q5 .5 5 5.5"/></svg>站点累计访客数 <span>UV</span></div><b>36,502</b></div><div class="metric"><div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4q0-2 2-2h7l5 5v13q0 2-2 2H7q-2 0-2-2ZM13 3v5h5m-9 5h6m-6 4h4"/></svg>本页访问量 <span>PV</span></div><b>12,806</b></div></section><section class="features"><h2>核心特性</h2><div><article><div class="icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></div><h3>站点与页面分开统计</h3><p>既能查看全站总访问量，也能单独显示每篇文章的访问次数。</p></article><article><div class="icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 20v-1q0-5-6.5-5T2 19v1M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM16 4q6 3.5 0 7m1 3.5q5 .5 5 5.5"/></svg></div><h3>访客每天按 IP 去重</h3><p>同一 IP 一天内多次访问，站点只计一位访客。累计访客数按日相加。</p></article><article><div class="icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3"/></svg></div><h3>导出 Excel</h3><p>用站点 Key 和站点 Secret 下载站点汇总、每日统计和页面数据。</p></article></div></section></div></main><footer><div class="wrap"><span>茄子统计　/　JS SDK 1.0</span><span>首页静态设计稿　B · 开发者工具</span></div></footer></div></div></body></html>
