@@ -2,7 +2,9 @@
 
 同一个 Go 进程在 8080 端口提供官网、管理页、JS SDK 1.0 和 API。只需外部 PostgreSQL 18。镜像内没有数据库，直接访问无需 Nginx。**同一个库只运行一个服务实例**，Docker 与 Compose 任选其一。
 
-已有 Java 版数据请先按[停机迁移指南](cmd/qiezi-migrate/README.md)演练和核验；服务镜像已包含 `/qiezi-migrate`，可在临时容器中输入 MySQL 连接信息并导入。旧版环境文件与新配置不兼容，升级前在仓库外安全备份原配置和数据。以下步骤从当前源码构建。
+**从 Java 版升级时，仅 `v2.0.0` 支持旧版 MySQL 数据的导入和核验。** 后续版本不再提供或维护迁移工具。请先在仓库外备份原配置和数据，按[迁移指南](cmd/qiezi-migrate/README.md)使用固定版本 `v2.0.0` 完成迁移和核验，再按[停机与升级](#停机与升级)升级到目标版本。不要使用 `latest` 迁移或沿用旧版环境文件。
+
+以下步骤适用于从当前源码构建的新部署。
 
 ## 准备数据库和镜像
 
@@ -109,7 +111,7 @@ docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
 
 1. 在 GitHub 启用 Actions，允许发布任务使用内置 `GITHUB_TOKEN` 写入 Packages。若 GHCR 已有同名包，为此仓库授予该包的写入权限。
 2. 在 Settings → Environments 创建 `release`，限制来源为受信任的 `v*` 标签，按需配置审批。仅在允许从 `main` 手动发布 GHCR 时才将该分支加入允许列表。阿里云凭据仅保存在本地 Docker 登录配置中。
-3. PR、`dev` 和 `main` 推送只验证，包含前端类型检查与构建、带竞态检测的 Go 测试、PostgreSQL 18 和 MySQL 8.0 迁移测试、双架构构建。
+3. PR、`dev` 和 `main` 推送只验证，包含前端类型检查与构建、带竞态检测的 Go 测试、PostgreSQL 18 结构升级测试、双架构构建。
 4. 正式发布使用已合入 GitHub `main` 的版本标签（如 `v2.1.0`）。工作流校验 OCI 制品摘要后推送 GHCR 版本标签，回读索引并按摘要分别运行 linux/amd64 和 linux/arm64（QEMU）。两个架构的健康检查、网页、两份 SDK 和配置 API 均通过后，才更新 GHCR 的 `latest`，再核对两个标签。手动运行只处理 GHCR。
 
 ### 本地发布阿里云镜像

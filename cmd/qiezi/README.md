@@ -46,6 +46,6 @@
 
 导出先校验凭证，等待 `Store.Flush(ctx)` 成功，再用一个只读的 `REPEATABLE READ` 事务查询所有工作表。这样能包含调用前已完成的访问，后续批次也不会让不同工作表读到不同版本。
 
-数据库迁移脚本位于 `internal/database`，按三位序号追加。版本 1 建立站点及凭证表，版本 2 为已有站点补充初值为零的累计 PV、UV，版本 3 添加页面、每日统计、去重记录和批次标识。该升级流程只处理本服务管理的 PostgreSQL 结构。旧 MySQL 数据请按[停机迁移与核验说明](../qiezi-migrate/README.md)单独导入。
+数据库迁移脚本位于 `internal/database`，按三位序号追加。版本 1 建立站点及凭证表，版本 2 为已有站点补充初值为零的累计 PV、UV，版本 3 添加页面、每日统计、去重记录和批次标识。该升级流程只处理本服务管理的 PostgreSQL 结构。旧版 MySQL 数据仅可通过 [`v2.0.0` 迁移并核验](../qiezi-migrate/README.md)，完成后再升级到目标版本。
 
 相关决策见 [ADR-0001 单实例](../../docs/adr/0001-single-instance-without-redis.md)、[ADR-0002 兼容接入](../../docs/adr/0002-preserve-existing-integrations.md)、[ADR-0003 批量写入](../../docs/adr/0003-batch-statistics-writes.md)。

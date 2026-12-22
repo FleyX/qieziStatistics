@@ -58,9 +58,7 @@ jobs:
           cache-dependency-path: qiezi_front/package-lock.json
       - name: 安装前端依赖、类型检查、构建网页和内嵌服务
         run: ./build.sh
-      - name: 后端、内嵌资源与迁移测试
-        env:
-          QIEZI_MYSQL_TEST: '1'
+      - name: 后端、内嵌资源与 PostgreSQL 升级测试
         run: go test -race -count=1 -tags frontend ./...
       - uses: docker/setup-buildx-action@v3
       - name: 构建双架构 OCI 镜像

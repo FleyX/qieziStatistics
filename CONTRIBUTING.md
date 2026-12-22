@@ -34,18 +34,20 @@ npm run dev
 ./bin/qiezi
 ```
 
-构建脚本按锁文件安装依赖、检查类型、构建 Vue 网页，再以 `frontend` 标签将资源嵌入 Go 二进制。打开 `http://127.0.0.1:8080/` 和 `/manage/` 验证，同一入口也支持 `/manage`、`/manage/index.html`。单独构建迁移工具用 `go build -o bin/qiezi-migrate ./cmd/qiezi-migrate`。容器构建无需预先执行本地构建，见[部署与发布](deploy.md)。
+构建脚本按锁文件安装依赖、检查类型、构建 Vue 网页，再以 `frontend` 标签将资源嵌入 Go 二进制。打开 `http://127.0.0.1:8080/` 和 `/manage/` 验证，同一入口也支持 `/manage`、`/manage/index.html`。容器构建无需预先执行本地构建，见[部署与发布](deploy.md)。
+
+旧版 MySQL [导入和核验](cmd/qiezi-migrate/README.md)仅由 `v2.0.0` 提供，后续版本不再维护该工具。PostgreSQL 结构升级仍需回归测试。
 
 ## 完整回归
 
-快速后端检查可在准备好测试库后执行 `go test -race -count=1 ./...`。完整回归还需要 Docker（临时 MySQL 8.0）、Playwright 和 Chromium 的系统依赖。以下命令在根目录执行，浏览器依赖装入临时目录。
+快速后端检查可在准备好测试库后执行 `go test -race -count=1 ./...`。完整回归还需要 Playwright 和 Chromium 的系统依赖。以下命令在根目录执行，浏览器依赖装入临时目录。
 
 ```sh
 ./build.sh
 deps=$(mktemp -d)
 npm install --prefix "$deps" playwright@1.64.1
 "$deps/node_modules/.bin/playwright" install chromium
-NODE_PATH="$deps/node_modules" QIEZI_MYSQL_TEST=1 QIEZI_BROWSER_TEST=1 \
+NODE_PATH="$deps/node_modules" QIEZI_BROWSER_TEST=1 \
   QIEZI_FRONTEND_TEST=1 go test -race -count=1 -tags frontend -v ./...
 ```
 
@@ -55,7 +57,6 @@ NODE_PATH="$deps/node_modules" QIEZI_MYSQL_TEST=1 QIEZI_BROWSER_TEST=1 \
 | --- | --- |
 | `cmd/qiezi`、`internal/database` | 实际进程、就绪门控、逐版升级、定时保存、强杀、正常停机与重启去重 |
 | `internal/statistics` | 站点隔离、代理、并发、时区、跨日断库重试和批次幂等 |
-| `cmd/qiezi-migrate` | 启动临时 MySQL 8.0，使用合成样本验证导入、逐行复核、失败回滚及旧凭证和脚本 |
 | `internal/sdk`、`internal/sites`、`qiezi_front` | 两版旧脚本、嵌入资源、1260 和 390 像素视口的注册开关、复制、统计、校验及三张 Excel 表 |
 
 浏览器测试仅向本机测试服务请求数据。验证码答案通过测试进程写入临时文件，服务没有测试专用 HTTP 入口。容器变更还要按[部署说明](deploy.md)分别从空环境验证 Docker 与 Compose，使用独立测试库和隔离 schema。发布流程与双架构验收见 [GitHub Actions](deploy.md#github-actions-验证与发布)。

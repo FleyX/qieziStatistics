@@ -2,7 +2,6 @@
 !go.mod
 !go.sum
 !cmd/qiezi/*.go
-!cmd/qiezi-migrate/*.go
 !internal/**/*.go
 !internal/database/*.sql
 !internal/sdk/qiezijs/1.0/*.js

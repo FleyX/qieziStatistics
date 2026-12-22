@@ -14,7 +14,9 @@
 
 ### 自己部署
 
-当前 Go 版本尚未正式发布。准备 Docker、Compose 和一个容器可访问的外部 PostgreSQL 18 空库，在仓库根目录执行：
+**已有 Java 版数据请先[使用 `v2.0.0` 迁移并核验](cmd/qiezi-migrate/README.md)，再升级到目标版本。** 后续版本不再提供或维护迁移工具，请勿使用 `latest` 迁移。
+
+首次部署请准备 Docker、Compose 和一个容器可访问的外部 PostgreSQL 18 空库，在仓库根目录执行：
 
 ```sh
 docker build -t qiezi:local .
@@ -25,7 +27,7 @@ docker compose up -d --wait
 curl -fsS http://127.0.0.1:8080/health
 ```
 
-返回 `ready` 后打开[本机首页](http://127.0.0.1:8080/)。仅运行一个实例。已有 Java 版数据时，先看[停机迁移与核验](cmd/qiezi-migrate/README.md)，保留原凭证及脚本地址。
+返回 `ready` 后打开[本机首页](http://127.0.0.1:8080/)。仅运行一个实例。
 
 ## 文档
 
