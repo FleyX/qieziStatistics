@@ -27,8 +27,11 @@ jq -r '.manifests[] | "- \(.platform.os)/\(.platform.architecture) \(.digest)"' 
 
 publish() {
   local ref=$1
-  echo "Pushing $ref"
-  skopeo copy --all --preserve-digests "$source_image" "docker://$ref"
+  if ! skopeo copy --all --preserve-digests "$source_image" "docker://$ref"; then
+    record "推送失败，需回读确认 $ref"
+    exit 1
+  fi
+  record "已推送 $ref"
 }
 
 verify() {

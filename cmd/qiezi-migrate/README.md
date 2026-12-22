@@ -4,14 +4,48 @@
 
 ## 1. 准备与停机
 
-1. 在仓库根目录用 Go 1.25 或更高版本构建 `go build -o bin/qiezi-migrate ./cmd/qiezi-migrate`。先用备份副本演练，估算全表扫描、排序、写入、复核的时间及 PostgreSQL 数据和 WAL 空间。
+1. 按[部署说明](../../deploy.md)构建 Go 服务镜像，其中同时包含 `/qiezi` 和 `/qiezi-migrate`。不使用容器时，在仓库根目录用 Go 1.25 或更高版本构建 `go build -o bin/qiezi-migrate ./cmd/qiezi-migrate`。先用备份副本演练，估算全表扫描、排序、写入、复核的时间及 PostgreSQL 数据和 WAL 空间。
 2. 为导入准备独立的 PostgreSQL 18 空库和可建表、修改表的库所有者。MySQL 账号只授予下列四表的 SELECT 权限。使用受保护的连接，按环境配置 TLS。不要把连接串提交到版本库。
 3. 核对旧 JVM 的统计时区，将新服务的 `STATISTICS_TIMEZONE` 设为相同时区（默认 `Asia/Shanghai`）。建议在**统计时区零点前停写，过零点后切换**。不读取旧 Redis，无法恢复旧服务当天已见过的 IP。白天切换，同一 IP 当天再次访问，站点和页面可能各多计一次 UV。此例外只适用于旧版迁移。
 4. 暂停访问和注册入口，等旧服务异步写入完成，再停止所有旧实例并备份 MySQL。保留旧服务、数据库和原 Redis 供回退。核对源表记录数已稳定，整个导入和复核期间保持两端服务停机。
 
 ## 2. 导入与复核
 
-必须显式提供两条连接串，不沿用服务的开发库默认值。在 Bash 中可用隐藏输入，分别按 `reader:密码@tcp(mysql主机:3306)/qiezi?charset=utf8mb4` 和 `postgres://用户名:密码@pg主机:5432/新库` 格式填写，URL 中的特殊字符需要百分号编码。
+必须显式提供两条连接串，不沿用服务的开发库默认值。MySQL 按 `reader:密码@tcp(mysql主机:3306)/qiezi?charset=utf8mb4` 格式填写，PostgreSQL 按 `postgres://用户名:密码@pg主机:5432/新库` 格式填写，URL 中的特殊字符需要百分号编码。容器使用 `.env` 中已有的 `DATABASE_URL`，MySQL 连接信息通过隐藏输入传入临时容器，不写入命令参数。
+
+### Docker Compose
+
+在仓库根目录执行。正式 `qiezi` 服务必须保持停止，两个临时容器会使用同一镜像和 Compose 配置，退出后自动删除。
+
+```bash
+umask 077
+read -rs -p 'MYSQL_DSN ' MYSQL_DSN && echo
+export MYSQL_DSN
+docker compose run --rm --no-deps -T -e MYSQL_DSN \
+  --entrypoint /qiezi-migrate qiezi > import.log 2>&1 &&
+docker compose run --rm --no-deps -T -e MYSQL_DSN \
+  --entrypoint /qiezi-migrate qiezi -verify > verify.log 2>&1
+status=$?
+unset MYSQL_DSN
+echo "退出码 $status"
+```
+
+### Docker
+
+```bash
+umask 077
+read -rs -p 'MYSQL_DSN ' MYSQL_DSN && echo
+export MYSQL_DSN
+docker run --rm --env-file .env -e MYSQL_DSN \
+  --entrypoint /qiezi-migrate qiezi:local > import.log 2>&1 &&
+docker run --rm --env-file .env -e MYSQL_DSN \
+  --entrypoint /qiezi-migrate qiezi:local -verify > verify.log 2>&1
+status=$?
+unset MYSQL_DSN
+echo "退出码 $status"
+```
+
+### 直接运行二进制
 
 ```bash
 umask 077
@@ -24,7 +58,7 @@ unset MYSQL_DSN
 echo "退出码 $status"
 ```
 
-检查本次退出码和日志。导入失败会跳过复核，注意不要误读旧日志。两步均应退出 0，四项差异均为 0，并分别在末尾出现「迁移成功，数据已提交」「核验成功」。复核也可独立执行，设置相同变量后运行 `./bin/qiezi-migrate -verify`，两端均为只读。开始接收新数据后，目标自然会与旧快照不同。
+检查本次退出码和日志。导入失败会跳过复核，注意不要误读旧日志。两步均应退出 0，四项差异均为 0，并分别在末尾出现「迁移成功，数据已提交」「核验成功」。复核也可独立执行：容器方式只执行上述带 `-verify` 的第二条命令，源码方式运行 `./bin/qiezi-migrate -verify`，两端均为只读。开始接收新数据后，目标自然会与旧快照不同。
 
 | MySQL | PostgreSQL | 核对内容（每项均含记录数、PV、UV 合计及逐行值） |
 | --- | --- | --- |

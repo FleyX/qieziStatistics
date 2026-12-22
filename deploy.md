@@ -2,7 +2,7 @@
 
 同一个 Go 进程在 8080 端口提供官网、管理页、JS SDK 1.0 和 API。只需外部 PostgreSQL 18。镜像内没有数据库，直接访问无需 Nginx。**同一个库只运行一个服务实例**，Docker 与 Compose 任选其一。
 
-已有 Java 版数据请先按[停机迁移指南](cmd/qiezi-migrate/README.md)演练和核验。旧版环境文件与新配置不兼容，升级前在仓库外安全备份原配置和数据。新版尚未正式发布，以下从当前源码构建。
+已有 Java 版数据请先按[停机迁移指南](cmd/qiezi-migrate/README.md)演练和核验；服务镜像已包含 `/qiezi-migrate`，可在临时容器中输入 MySQL 连接信息并导入。旧版环境文件与新配置不兼容，升级前在仓库外安全备份原配置和数据。新版尚未正式发布，以下从当前源码构建。
 
 ## 准备数据库和镜像
 
@@ -105,13 +105,13 @@ docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
 
 ## GitHub Actions 验证与发布
 
-[验证与发布镜像](.github/workflows/images.yml) 在 GitHub 仓库运行。仅向 Gitea 推送不会触发此流程。
+[验证与发布镜像](.github/workflows/images.yml) 在 GitHub 仓库运行。通过 Gitea 同步时，先确认 GitHub 的 `main` 已包含目标提交，再核对版本标签指向该提交，且 Actions 中出现对应标签与提交的 push 运行。任一项缺失时暂停发布。
 
 1. 在 GitHub 启用 Actions，允许发布任务使用内置 `GITHUB_TOKEN` 写入 Packages。若 GHCR 已有同名包，为此仓库授予该包的写入权限。
 2. 在 Settings → Environments 创建 `release`，限制部署来源为受保护的 `main` 分支和受信任的 `v*` 标签，按需配置审批。将有权拉取和推送 `az3/qiezi` 的阿里云仓库用户名与登录密码存为该环境的 Secrets `ACR_USERNAME`、`ACR_PASSWORD`。保护能创建发布标签及修改工作流的权限。
-3. PR 和 `main` 推送只做验证。验证任务只有源码读取权限，执行前端类型检查、网页与 Go 集成构建、带竞态检测的 Go 测试（临时 PostgreSQL 18 的 `qiezi_test` 和 MySQL 8.0）以及双架构镜像构建。
-4. 正式发布时向 GitHub 推送版本标签（如 `v1.2.3`），或在 Actions → 验证与发布镜像 → Run workflow 选择 `main`，输入版本号。手动发布使用所选提交，不创建 Git 标签。版本号保留小写 `v` 前缀，之后为 1 至 127 个英文字母、数字、点、下划线或短横线。每次发布都会更新 `latest`，请使用新版本号，避免并发发版。
+3. PR、`dev` 和 `main` 推送只做验证。验证任务只有源码读取权限，执行前端类型检查、网页与 Go 集成构建、带竞态检测的 Go 测试（临时 PostgreSQL 18 的 `qiezi_test` 和 MySQL 8.0）以及双架构镜像构建。
+4. 正式发布时让 GitHub 收到版本标签（如 `v1.2.3`）。工作流检查标签提交是否属于 GitHub 的 `main` 历史，检查失败会阻止发布。也可在 Actions → 验证与发布镜像 → Run workflow 选择 `main`，输入版本号。手动发布使用所选提交，不创建 Git 标签。版本号保留小写 `v` 前缀，之后为 1 至 127 个英文字母、数字、点、下划线或短横线。每次发布都会更新 `latest`，请使用新版本号，避免并发发版。
 
 只有验证通过的发布请求会进入 `release` 环境。发布任务校验 OCI 归档的 SHA-256，用同一份归档依次发布至 `ghcr.io/<小写 owner>/<小写 repository>` 和 `registry.cn-hangzhou.aliyuncs.com/az3/qiezi`。两端的版本索引均须与构建索引逐字节一致。按子清单摘要从各仓库拉取并运行 linux/amd64 和 linux/arm64（QEMU），每次使用独立 PostgreSQL 18 容器内的 `qiezi_test.smoke` schema。检查 `/health`、首页及其 JS、管理页、两份 1.0 统计脚本和配置 API。四组检查通过后才更新两端 `latest`，再回读并比对全部四个标签。
 
-在运行的 Summary 查看标签、索引和架构摘要及运行验收结果。任一步失败都不能视为发布完成。跨仓库更新无法原子回滚，失败时先核查已写入的标签。修复权限或网络后，可在验证制品保留期（3 天）内重跑失败的发布任务，复用原制品。重跑前确认没有更新版本发布，以免覆盖 `latest`。
+在运行的 Summary 查看标签、索引和架构摘要及运行验收结果。任一步失败都不能视为发布完成。跨仓库更新无法原子回滚，失败时按 Summary 中的“已推送”逐项核查仓库和标签，若推送中断还需回读该标签确认是否写入。修复权限或网络后，可在验证制品保留期（3 天）内重跑失败的发布任务，复用原制品。重跑前确认没有更新版本发布，以免覆盖 `latest`。

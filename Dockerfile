@@ -10,17 +10,20 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/qiezi/ cmd/qiezi/
+COPY cmd/qiezi-migrate/ cmd/qiezi-migrate/
 COPY internal/ internal/
 COPY qiezi_front/*.go qiezi_front/
 COPY --from=frontend /src/qiezi_front/dist/ qiezi_front/dist/
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -tags frontend -o /qiezi ./cmd/qiezi \
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /qiezi-migrate ./cmd/qiezi-migrate \
     && mkdir -p /runtime/tmp && chmod 1777 /runtime/tmp
 
 FROM scratch
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=backend /runtime/ /
 COPY --from=backend /qiezi /qiezi
+COPY --from=backend /qiezi-migrate /qiezi-migrate
 USER 65532:65532
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s CMD ["/qiezi", "healthcheck"]
