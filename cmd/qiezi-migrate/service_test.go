@@ -35,7 +35,7 @@ func checkService(t *testing.T, db *pgxpool.Pool) {
 		}
 		mux := http.NewServeMux()
 		sites.RegisterRoutes(mux, db, false, store)
-		store.RegisterRoutes(mux, nil)
+		store.RegisterRoutes(mux, false)
 		sdk.RegisterRoutes(mux)
 		return mux
 	}

@@ -1,14 +1,10 @@
 services:
   qiezi:
-    image: ${QIEZI_IMAGE:-qiezi:local}
+    image: registry.cn-hangzhou.aliyuncs.com/az3/qiezi:v2.0.0
+    restart: unless-stopped
     ports:
-      - "${QIEZI_PORT:-8080}:8080"
+      - "13433:13433"
     environment:
-      DATABASE_URL: ${DATABASE_URL:?请设置外部 PostgreSQL 18 连接串}
-      PUBLIC_URL: ${PUBLIC_URL:-}
-      SITE_KEY: ${SITE_KEY:-}
-      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
-      STATISTICS_TIMEZONE: ${STATISTICS_TIMEZONE:-Asia/Shanghai}
-      FLUSH_INTERVAL: ${FLUSH_INTERVAL:-30s}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # 填写容器可访问的 PostgreSQL 18 连接串。请勿提交含密码的文件。
+      DATABASE_URL: "postgres://qiezi:CHANGE_ME@db.example.org:5432/qiezi?sslmode=verify-full"
     stop_grace_period: 1m

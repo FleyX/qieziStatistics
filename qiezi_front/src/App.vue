@@ -34,7 +34,7 @@ watchEffect(() => {
 
 const config = ref<Config>()
 const failed = ref(false)
-const origin = computed(() => (config.value ? config.value.publicUrl || location.origin : ''))
+const origin = computed(() => (config.value ? location.origin : ''))
 const pagePv = ref('')
 async function load() {
   failed.value = false

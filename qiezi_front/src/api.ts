@@ -1,6 +1,5 @@
 export interface Config {
   registrationEnabled: boolean
-  publicUrl: string
   siteKey: string
 }
 

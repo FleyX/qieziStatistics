@@ -38,7 +38,7 @@ func TestLegacyDownload(t *testing.T) {
 	}
 	mux := http.NewServeMux()
 	RegisterRoutes(mux, db, false, store)
-	store.RegisterRoutes(mux, nil)
+	store.RegisterRoutes(mux, false)
 	const download = "application/download?"
 	const auth = "key=ABC&secret=SECRET"
 	const wrong = `{"code":0,"message":"key,secret不存在"}`

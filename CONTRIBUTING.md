@@ -15,7 +15,7 @@ psql -h localhost -U postgres -d postgres -c 'CREATE DATABASE qiezi_test'
 
 ## 本地联调
 
-在仓库根目录执行 `go run ./cmd/qiezi`，确保当前环境没有指向其他库的 `DATABASE_URL`。默认监听 `:8080`，仅提供 API、统计脚本和健康检查。另开终端执行：
+在仓库根目录执行 `go run ./cmd/qiezi`，确保当前环境没有指向其他库的 `DATABASE_URL`。默认监听 `:13433`，仅提供 API、统计脚本和健康检查。另开终端执行：
 
 ```sh
 cd qiezi_front
@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-打开 Vite 输出的地址，`/qiezi/api` 和 `/qiezijs` 默认转发到 `http://127.0.0.1:8080`，可用 `QIEZI_BACKEND` 修改。网页从同源配置接口获取公开设置，联调时留空 `PUBLIC_URL` 可使用当前来源。`npm run check` 检查类型，`npm run build` 还会生成 `dist/`。
+打开 Vite 输出的地址，`/qiezi/api` 和 `/qiezijs` 默认转发到 `http://127.0.0.1:13433`，可用 `QIEZI_BACKEND` 修改。网页从同源配置接口获取公开设置，接入示例使用浏览器当前来源。`npm run check` 检查类型，`npm run build` 还会生成 `dist/`。
 
 ## 集成构建
 
@@ -34,7 +34,7 @@ npm run dev
 ./bin/qiezi
 ```
 
-构建脚本按锁文件安装依赖、检查类型、构建 Vue 网页，再以 `frontend` 标签将资源嵌入 Go 二进制。打开 `http://127.0.0.1:8080/` 和 `/manage/` 验证，同一入口也支持 `/manage`、`/manage/index.html`。单独构建迁移工具用 `go build -o bin/qiezi-migrate ./cmd/qiezi-migrate`。容器构建无需预先执行本地构建，见[部署与发布](deploy.md)。
+构建脚本按锁文件安装依赖、检查类型、构建 Vue 网页，再以 `frontend` 标签将资源嵌入 Go 二进制。打开 `http://127.0.0.1:13433/` 和 `/manage/` 验证，同一入口也支持 `/manage`、`/manage/index.html`。单独构建迁移工具用 `go build -o bin/qiezi-migrate ./cmd/qiezi-migrate`。容器构建无需预先执行本地构建，见[部署与发布](deploy.md)。
 
 ## 完整回归
 

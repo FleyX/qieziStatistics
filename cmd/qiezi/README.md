@@ -4,22 +4,20 @@
 
 ## 运行时配置
 
-服务进程只读取环境变量。Docker 通过 `--env-file` 注入，Compose 读取仓库根目录的 `.env`，直接运行二进制时由 shell 或进程管理器设置。修改后重建容器或重启进程，刷新网页。以下为服务默认值，Compose 要求显式提供数据库地址。
+直接编辑 [Compose 文件](../../docker-compose.yml) 的 `environment`。二进制运行时由 shell 或进程管理器设置环境变量。部署时须显式填写数据库连接串，网页自动使用当前访问地址。
 
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/qiezi_dev?sslmode=disable` | 仅供本地开发的默认连接。部署时设置独立的 PostgreSQL 连接串与凭证。 |
-| `LISTEN_ADDR` | `:8080` | HTTP 监听地址 |
+| `BEHIND_PROXY` | `true` | 使用最后一个 `X-Forwarded-For` 地址，缺失或无效时使用 TCP 对端。直连时设为 `false`，忽略转发头。 |
+| `LISTEN_ADDR` | `:13433` | HTTP 监听地址 |
 | `REGISTRATION_ENABLED` | `true` | 设为 `false` 后重启，拒绝新注册，已有站点仍可统计、校验凭证和下载。 |
-| `PUBLIC_URL` | 空 | 统计服务的公开 HTTP(S) 地址，如 `https://stats.example.org`，可带端口，不带路径、账号、查询参数或片段。默认使用浏览器当前来源。用于本站统计请求和网页接入示例。 |
 | `SITE_KEY` | 空 | 用于官网及管理页的公开站点 Key，留空则隐藏本站统计。最多 32 个英文字母、数字、下划线或短横线。请勿填入站点 Secret。 |
 | `STATISTICS_TIMEZONE` | `Asia/Shanghai` | 按指定 IANA 时区的当地零点划分统计日。 |
-| `FLUSH_INTERVAL` | `30s` | 批量保存间隔，使用正数时长，如 `1m`。 |
-| `TRUSTED_PROXIES` | 空 | 可信代理的 CIDR 列表，逗号分隔，如 `127.0.0.1/32,::1/128`。 |
 
 [接口说明](../../docs/api.md)列出健康检查、公开配置、验证码、注册、凭证校验、访问与下载协议。[JS SDK 教程](../../qiezi_front/README.md#接入网站)说明如何在网页上展示统计。
 
-默认使用 TCP 对端 IP。只有对端属于可信代理时才从右向左检查 `X-Forwarded-For`，取首个不可信地址，缺少该头时才读取 `X-Real-IP`。请只信任实际代理，并确保入口代理覆盖客户端传来的伪造头，后续各层追加真实对端 IP。
+默认开启代理模式时，请按[反向代理说明](../../deploy.md#反向代理)限制来源并覆盖转发头。统计数据每 30 秒尝试保存一次。
 
 ## 统计与恢复
 

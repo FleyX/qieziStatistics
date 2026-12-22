@@ -38,7 +38,7 @@ func env(key, fallback string) string {
 }
 
 func run() error {
-	listenAddr := env("LISTEN_ADDR", ":8080")
+	listenAddr := env("LISTEN_ADDR", ":13433")
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
 		return healthcheck(listenAddr)
 	}
@@ -59,13 +59,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("STATISTICS_TIMEZONE: %w", err)
 	}
-	interval, err := time.ParseDuration(env("FLUSH_INTERVAL", "30s"))
-	if err != nil || interval <= 0 {
-		return errors.New("FLUSH_INTERVAL must be a positive duration")
-	}
-	proxies, err := statistics.ParseProxies(os.Getenv("TRUSTED_PROXIES"))
+	behindProxy, err := strconv.ParseBool(env("BEHIND_PROXY", "true"))
 	if err != nil {
-		return fmt.Errorf("TRUSTED_PROXIES: %w", err)
+		return fmt.Errorf("BEHIND_PROXY: %w", err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -113,13 +109,13 @@ func run() error {
 	frontend.RegisterRoutes(mux)
 	sdk.RegisterRoutes(mux)
 	sites.RegisterRoutes(mux, db, enabled, store)
-	store.RegisterRoutes(mux, proxies)
+	store.RegisterRoutes(mux, behindProxy)
 	ready.Store(true)
 
 	flusherDone := make(chan struct{})
 	go func() {
 		defer close(flusherDone)
-		periodicallyFlush(ctx, store, interval)
+		periodicallyFlush(ctx, store, 30*time.Second)
 	}()
 	select {
 	case <-ctx.Done():

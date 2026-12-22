@@ -54,14 +54,13 @@ func TestProcessLifecycle(t *testing.T) {
 
 	var addr string
 	var logs func() string
-	start := func(interval string) *exec.Cmd {
+	start := func() *exec.Cmd {
 		t.Helper()
-		timeout, cancel := context.WithTimeout(ctx, 20*time.Second)
+		timeout, cancel := context.WithTimeout(ctx, 50*time.Second)
 		t.Cleanup(cancel)
 		cmd := exec.CommandContext(timeout, bin)
 		cmd.Env = append(os.Environ(), "DATABASE_URL="+dsn, "LISTEN_ADDR=127.0.0.1:0", "REGISTRATION_ENABLED=false",
-			"PUBLIC_URL=https://stats.example.org/", "SITE_KEY=abc",
-			"TRUSTED_PROXIES=127.0.0.1/32", "FLUSH_INTERVAL="+interval, "STATISTICS_TIMEZONE=")
+			"SITE_KEY=abc", "BEHIND_PROXY=", "STATISTICS_TIMEZONE=")
 		output, err := os.CreateTemp(t.TempDir(), "server")
 		if err != nil {
 			t.Fatal(err)
@@ -98,7 +97,7 @@ func TestProcessLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req.Header.Set("X-Real-IP", ip)
+		req.Header.Set("X-Forwarded-For", ip)
 		res, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -120,7 +119,7 @@ func TestProcessLifecycle(t *testing.T) {
 			body, _ := io.ReadAll(res.Body)
 			return res.StatusCode == 200 && string(body) == "ready\n"
 		})
-		if got := get("/qiezi/api/config", "", 200); strings.TrimSpace(got) != `{"registrationEnabled":false,"publicUrl":"https://stats.example.org","siteKey":"abc"}` {
+		if got := get("/qiezi/api/config", "", 200); strings.TrimSpace(got) != `{"registrationEnabled":false,"siteKey":"abc"}` {
 			t.Fatal("unexpected public configuration")
 		}
 	}
@@ -152,7 +151,7 @@ func TestProcessLifecycle(t *testing.T) {
 
 	// Block just this schema's recovery and prove the listener is gated.
 	release := lock("page_visitors")
-	first := start("100ms")
+	first := start()
 	get("/health", "", 503)
 	if err := healthcheck(addr); err == nil {
 		t.Fatal("container probe succeeded during recovery")
@@ -164,7 +163,12 @@ func TestProcessLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkVisit("192.0.2.1", 1, 1)
-	eventually(t, func() bool { return persisted(1, 1) })
+	// Exercise the production 30-second flush interval.
+	for deadline := time.Now().Add(40 * time.Second); !persisted(1, 1); time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for periodic flush")
+		}
+	}
 	release = lock("statistics_checkpoint")
 	checkVisit("192.0.2.2", 2, 2)
 	if err := first.Process.Kill(); err != nil {
@@ -173,7 +177,7 @@ func TestProcessLifecycle(t *testing.T) {
 	first.Wait()
 	release()
 
-	second := start("1h")
+	second := start()
 	ready()
 	checkVisit("192.0.2.1", 2, 1)
 
@@ -184,7 +188,7 @@ func TestProcessLifecycle(t *testing.T) {
 	}
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(10 * time.Second))
-	fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: localhost\r\nX-Real-IP: 192.0.2.2\r\nContent-Length: 1\r\n\r\n", visit)
+	fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-For: 192.0.2.2\r\nContent-Length: 1\r\n\r\n", visit)
 	eventually(t, func() bool { return strings.Contains(get(visit+"&notAdd=true", "", 200), `"totalPv":3,"totalUv":2`) })
 	execute("ALTER TABLE sites ADD CONSTRAINT pause_writes CHECK (pv < 2)")
 	if err := second.Process.Signal(syscall.SIGTERM); err != nil {
@@ -217,7 +221,7 @@ func TestProcessLifecycle(t *testing.T) {
 		t.Fatalf("shutdown save: %v", err)
 	}
 
-	third := start("1h")
+	third := start()
 	ready()
 	checkVisit("192.0.2.2", 4, 2)
 	// Export before the next periodic flush, then compare after a full restart.
@@ -249,7 +253,7 @@ func TestProcessLifecycle(t *testing.T) {
 	if err := third.Wait(); err != nil || !persisted(4, 2) {
 		t.Fatalf("restart: %v", err)
 	}
-	fourth := start("1h")
+	fourth := start()
 	ready()
 	if after := report(); !reflect.DeepEqual(before, after) {
 		t.Fatalf("report changed after restart: %v -> %v", before, after)

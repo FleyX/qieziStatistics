@@ -14,18 +14,11 @@
 
 ### 自己部署
 
-当前 Go 版本尚未正式发布。准备 Docker、Compose 和一个容器可访问的外部 PostgreSQL 18 空库，在仓库根目录执行：
+准备一个容器可访问的 PostgreSQL 18 空库，账号需有建表和读写权限。每个库只运行一个实例。**已有 Java 版数据请先看[停机迁移与核验](cmd/qiezi-migrate/README.md)，不要直接启动新服务。**
 
-```sh
-docker build -t qiezi:local .
-umask 077
-cp -n .env.example .env
-# 首次部署请先编辑 .env，替换 DATABASE_URL，再执行以下两行
-docker compose up -d --wait
-curl -fsS http://127.0.0.1:8080/health
-```
-
-返回 `ready` 后打开[本机首页](http://127.0.0.1:8080/)。仅运行一个实例。已有 Java 版数据时，先看[停机迁移与核验](cmd/qiezi-migrate/README.md)，保留原凭证及脚本地址。
+1. 在独立部署目录下载 [Compose 文件](docker-compose.yml)，执行 `umask 077 && curl -fLO https://raw.githubusercontent.com/FleyX/qieziStatistics/v2.0.0/docker-compose.yml`。已有配置请先备份，避免覆盖。
+2. 编辑 `docker-compose.yml` 中的 `DATABASE_URL`。默认信任代理转发的访客 IP。**若客户端直连服务**，请在 `environment` 下增加 `BEHIND_PROXY: "false"`，防止伪造 IP 影响 UV。使用[反向代理](deploy.md#反向代理)时只允许代理访问后端。
+3. 执行 `docker compose up -d --wait`，打开 [本机首页](http://127.0.0.1:13433/) 或访问服务器的 13433 端口。
 
 ## 文档
 
