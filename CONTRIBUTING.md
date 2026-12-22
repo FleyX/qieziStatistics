@@ -62,4 +62,6 @@ NODE_PATH="$deps/node_modules" QIEZI_MYSQL_TEST=1 QIEZI_BROWSER_TEST=1 \
 
 ## 提交变更
 
+日常开发和拉取请求以 `dev` 为基线，通过验证后再合入稳定分支 `main`。两条分支的推送和拉取请求只触发验证。修改发布流程后，在仓库根目录运行 `.github/scripts/test-release.sh`，它只在临时 Git 仓库检查发布权限。个人脚本、Agent 规范、配置和发布记录放在已忽略的根目录 `local/` 下，请勿强制加入 Git。
+
 保持改动聚焦，对修改的 Go 文件执行 `gofmt`。提交前检查 `git diff --check`，同步更新教程、[版本记录](CHANGELOG.md)和必要的 ADR。请勿提交数据库凭证、站点 Secret、导出数据或本地构建产物。拉取请求中列出测试结果、未覆盖项、迁移及回退影响；页面变更附桌面和移动截图。项目使用 [Apache License 2.0](LICENSE)。
