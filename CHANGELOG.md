@@ -1,11 +1,13 @@
 # 版本记录
 
-## 未发布 · Go 与 PostgreSQL 18
+## 未发布
 
-- 服务改为单实例 Go 程序，内嵌 Vue 3 官网、管理入口、注册和下载页。地址、注册开关和本站统计可在启动时配置。
-- 按站点、页面和统计日聚合 PV、UV，默认每 30 秒批量保存。启动恢复当天去重状态，正常停机保存剩余增量，导出包含此前已完成的访问。
-- 保留原版与压缩版 JS SDK 1.0、JSONP、站点凭证和三张 Excel 表。提供[一次性停机迁移和独立核验](cmd/qiezi-migrate/README.md)，Go 服务镜像同时包含 `/qiezi-migrate` 命令。建议按统计时区零点切换，白天切换可能重复计算当天 UV。
-- 退役 Java 后端及旧部署配置。新服务仅需外部 PostgreSQL 18。提供[单镜像部署](deploy.md)和面向 GHCR、阿里云的双架构发布工作流。
+## v2.0.0
+
+- 茄子统计以 Go 重写，单个镜像内置 Vue 3 官网、管理、注册和下载页面。每个数据库只运行一个实例，外部仅需 PostgreSQL 18。旧版部署配置不兼容，请按[部署指南](https://github.com/FleyX/qieziStatistics/blob/v2.0.0/deploy.md)重新配置。
+- 保留原版和压缩版 JS SDK 1.0、JSONP、站点凭证和三张 Excel 表。站点和页面的 PV、UV 默认每 30 秒批量保存，正常停机时写入剩余增量，重启后恢复当天去重状态。
+- 从 Java 版升级前，请备份旧数据和配置，保留旧服务、MySQL 和 Redis。按[迁移指南](https://github.com/FleyX/qieziStatistics/blob/v2.0.0/cmd/qiezi-migrate/README.md)停机，用镜像内的 `/qiezi-migrate` 导入空库，再用 `-verify` 独立核验。旧 Redis 的去重记录不会迁移，建议按原统计时区在零点前停写、零点后切换，避免当天 UV 重复计数。
+- 恢复流量前如需回退，停止新服务并恢复旧服务和原入口。恢复流量后两库不再同步，回退前须先停写、备份并核对新增记录。
 
 ## 历史版本 · Java
 
