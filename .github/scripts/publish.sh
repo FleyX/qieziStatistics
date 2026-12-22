@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run from the repository root after both Docker logins.
+# Run from the repository root after logging in to GHCR.
 set -euo pipefail
-[[ $# == 4 && $2 =~ ^v[A-Za-z0-9_.-]{1,127}$ && $3 != "$4" ]] || exit 2
+[[ $# == 3 && $2 =~ ^v[A-Za-z0-9_.-]{1,127}$ && $3 == ghcr.io/* ]] || exit 2
 source_image="oci-archive:$1"
 version=$2
-repos=("$3" "$4")
+repo=$3
 tmp=$(mktemp -d)
 
 record() {
@@ -42,23 +42,16 @@ verify() {
   cmp "$tmp/index" "$tmp/remote" || { record "$ref 与构建索引不一致"; exit 1; }
 }
 
-for repo in "${repos[@]}"; do
-  publish "$repo:$version"
-  verify "$repo:$version"
-  for arch in amd64 arm64; do
-    digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.architecture == $arch).digest' "$tmp/index")
-    record "开始验收 $repo:$version linux/$arch $digest"
-    .github/scripts/smoke.sh "$repo@$digest" "$arch"
-    record "$repo:$version linux/$arch 健康、网页、两份脚本和配置 API 通过"
-  done
+publish "$repo:$version"
+verify "$repo:$version"
+for arch in amd64 arm64; do
+  digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.architecture == $arch).digest' "$tmp/index")
+  record "开始验收 $repo:$version linux/$arch $digest"
+  .github/scripts/smoke.sh "$repo@$digest" "$arch"
+  record "$repo:$version linux/$arch 健康、网页、两份脚本和配置 API 通过"
 done
 
-# Only advance latest after both version tags have passed all runtime checks.
-for repo in "${repos[@]}"; do
-  publish "$repo:latest"
-done
-for repo in "${repos[@]}"; do
-  verify "$repo:$version"
-  verify "$repo:latest"
-done
-record "两端版本 $version 与 latest 均通过验收"
+publish "$repo:latest"
+verify "$repo:$version"
+verify "$repo:latest"
+record "GHCR 版本 $version 与 latest 均通过验收"

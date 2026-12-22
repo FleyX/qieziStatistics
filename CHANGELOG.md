@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- GitHub Actions 负责测试和 GHCR 发布，阿里云双架构镜像由本地从同一提交独立构建。两个仓库分别校验摘要。
+
 ## v2.0.0
 
 - 茄子统计以 Go 重写，单个镜像内置 Vue 3 官网、管理、注册和下载页面。每个数据库只运行一个实例，外部仅需 PostgreSQL 18。旧版部署配置不兼容，请按[部署指南](https://github.com/FleyX/qieziStatistics/blob/v2.0.0/deploy.md)重新配置。
