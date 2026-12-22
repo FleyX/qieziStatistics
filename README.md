@@ -14,20 +14,11 @@
 
 ### 自己部署
 
-**已有 Java 版数据请先[使用 `v2.0.0` 迁移并核验](cmd/qiezi-migrate/README.md)，再升级到目标版本。** 后续版本不再提供或维护迁移工具，请勿使用 `latest` 迁移。
+准备一个容器可访问的 PostgreSQL 18 空库，账号需有建表和读写权限。每个库只运行一个实例。**旧版 MySQL 导入和核验仅在 [`v2.0.0`](cmd/qiezi-migrate/README.md) 提供。** 后续版本不再维护该工具。请先使用固定的 `v2.0.0` 迁移并核验，再升级到目标版本，勿用 `latest` 迁移。
 
-首次部署请准备 Docker、Compose 和一个容器可访问的外部 PostgreSQL 18 空库，在仓库根目录执行：
-
-```sh
-docker build -t qiezi:local .
-umask 077
-cp -n .env.example .env
-# 首次部署请先编辑 .env，替换 DATABASE_URL，再执行以下两行
-docker compose up -d --wait
-curl -fsS http://127.0.0.1:8080/health
-```
-
-返回 `ready` 后打开[本机首页](http://127.0.0.1:8080/)。仅运行一个实例。
+1. 在独立部署目录下载 [Compose 文件](docker-compose.yml)，执行 `umask 077 && curl -fLO https://raw.githubusercontent.com/FleyX/qieziStatistics/v2.0.0/docker-compose.yml`。已有配置请先备份，避免覆盖。
+2. 编辑 `docker-compose.yml` 中的 `DATABASE_URL`。默认信任代理转发的访客 IP。**若客户端直连服务**，请在 `environment` 下增加 `BEHIND_PROXY: "false"`，防止伪造 IP 影响 UV。使用[反向代理](deploy.md#反向代理)时只允许代理访问后端。
+3. 执行 `docker compose up -d --wait`，打开 [本机首页](http://127.0.0.1:13433/) 或访问服务器的 13433 端口。
 
 ## 文档
 

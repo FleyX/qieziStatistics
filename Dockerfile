@@ -22,6 +22,6 @@ COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=backend /runtime/ /
 COPY --from=backend /qiezi /qiezi
 USER 65532:65532
-EXPOSE 8080
+EXPOSE 13433
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s CMD ["/qiezi", "healthcheck"]
 ENTRYPOINT ["/qiezi"]

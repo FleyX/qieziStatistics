@@ -12,7 +12,7 @@ import (
 func TestLegacyVisit(t *testing.T) {
 	store, db := fixture(t, "Asia/Shanghai", time.Now)
 	mux := http.NewServeMux()
-	store.RegisterRoutes(mux, nil)
+	store.RegisterRoutes(mux, false)
 	const callback = "qieziStatisticHtmlCallBack"
 	const query = "callBack=" + callback + "&key=abc&path=%2Fpost"
 	request := func(q, agent string) string {
@@ -63,25 +63,26 @@ func TestLegacyVisit(t *testing.T) {
 	checkSQL(t, db, "SELECT count(*)=1 AND min(path)='/post' FROM pages")
 }
 
-func TestTrustedProxies(t *testing.T) {
-	proxies, err := ParseProxies("10.0.0.0/8, 2001:db8::/32")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct{ peer, forwarded, real, want string }{
-		{"192.0.2.1:80", "1.2.3.4", "2.3.4.5", "192.0.2.1"},
-		{"10.0.0.2:80", "1.2.3.4, 192.0.2.1, 10.0.0.1", "2.3.4.5", "192.0.2.1"},
-		{"10.0.0.2:80", "1.2.3.4, garbage", "2.3.4.5", "10.0.0.2"},
-		{"[2001:db8::2]:80", "", "::ffff:192.0.2.1", "192.0.2.1"},
-		{"10.0.0.2:80", "", "garbage", "10.0.0.2"},
+func TestClientIP(t *testing.T) {
+	for _, tc := range []struct {
+		proxy   bool
+		headers []string
+		want    string
+	}{
+		{false, []string{"192.0.2.1"}, "10.0.0.2"},
+		{true, nil, "10.0.0.2"},
+		{true, []string{"192.0.2.1, garbage"}, "10.0.0.2"},
+		{true, []string{"192.0.2.1,"}, "10.0.0.2"},
+		{true, []string{"192.0.2.1, 2001:db8::2 "}, "2001:db8::2"},
+		{true, []string{"192.0.2.1", "192.0.2.2, ::ffff:192.0.2.3"}, "192.0.2.3"},
 	} {
 		r := httptest.NewRequest("GET", "/", nil)
-		r.RemoteAddr = tc.peer
-		if tc.forwarded != "" {
-			r.Header.Set("X-Forwarded-For", tc.forwarded)
+		r.RemoteAddr = "10.0.0.2:80"
+		for _, h := range tc.headers {
+			r.Header.Add("X-Forwarded-For", h)
 		}
-		r.Header.Set("X-Real-IP", tc.real)
-		if got := proxies.clientIP(r).String(); got != tc.want {
+		r.Header.Set("X-Real-IP", "192.0.2.4")
+		if got := clientIP(r, tc.proxy).String(); got != tc.want {
 			t.Errorf("%+v: got %s", tc, got)
 		}
 	}

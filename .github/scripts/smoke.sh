@@ -26,10 +26,10 @@ for _ in {1..60}; do
   sleep 1
 done
 docker exec "$db" psql -U postgres -d qiezi_test -c 'CREATE SCHEMA smoke'
-app=$(docker run -d --platform "$platform" --network "$net" -p 127.0.0.1::8080 \
+app=$(docker run -d --platform "$platform" --network "$net" -p 127.0.0.1::13433 \
   -e 'DATABASE_URL=postgres://postgres:postgres@db:5432/qiezi_test?sslmode=disable&search_path=smoke' \
   -e SITE_KEY=smoke "$image")
-base="http://$(docker port "$app" 8080/tcp)"
+base="http://$(docker port "$app" 13433/tcp)"
 get() {
   curl --fail --silent --show-error --max-time 5 "$base$1"
 }
@@ -47,4 +47,4 @@ get "$asset" > "$tmp/bundle"
 for script in qiezi_statistic.js qiezi_statistic.min.js; do
   get "/qiezijs/1.0/$script" | cmp "internal/sdk/qiezijs/1.0/$script" -
 done
-get /qiezi/api/config | jq -e '.registrationEnabled == true and .siteKey == "smoke" and .publicUrl == ""'
+get /qiezi/api/config | jq -e '.registrationEnabled == true and .siteKey == "smoke"'

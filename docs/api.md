@@ -7,7 +7,7 @@
 | 请求 | 就绪时的响应示例 |
 | --- | --- |
 | `GET /health` | HTTP 200，纯文本 `ready` |
-| `GET /qiezi/api/config` | `{"registrationEnabled":true,"publicUrl":"","siteKey":""}` |
+| `GET /qiezi/api/config` | `{"registrationEnabled":true,"siteKey":""}` |
 
 配置接口直接返回公开字段。网页同源请求管理接口，跨站统计使用[JS SDK](../qiezi_front/README.md)和 JSONP。
 
@@ -31,7 +31,7 @@
 `GET /qiezi/api/application/visit` 返回 JavaScript。以下命令只读，替换 Key 后可用于迁移核验。
 
 ```sh
-curl -fsSG http://127.0.0.1:8080/qiezi/api/application/visit \
+curl -fsSG http://127.0.0.1:13433/qiezi/api/application/visit \
   --data-urlencode 'callBack=showStats' \
   --data-urlencode 'key=YOUR_KEY' \
   --data-urlencode 'path=/post' \

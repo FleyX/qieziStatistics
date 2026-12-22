@@ -36,13 +36,11 @@ func TestFrontend(t *testing.T) {
 				t.Fatal(err)
 			}
 			dir := t.TempDir()
-			// Simulate an open deployment and a closed one with a separate public SDK origin.
-			serve := func(origin string) string {
-				enabled := origin == ""
+			serve := func(enabled bool) string {
 				mux := http.NewServeMux()
 				h := newHandler(db, enabled, store)
 				h.routes(mux)
-				store.RegisterRoutes(mux, nil)
+				store.RegisterRoutes(mux, false)
 				sdk.RegisterRoutes(mux)
 				mux.HandleFunc("GET /qiezi/api/config", func(w http.ResponseWriter, r *http.Request) {
 					var key string
@@ -51,7 +49,7 @@ func TestFrontend(t *testing.T) {
 							t.Error(err)
 						}
 					}
-					json.NewEncoder(w).Encode(map[string]any{"publicUrl": origin, "siteKey": key, "registrationEnabled": enabled})
+					json.NewEncoder(w).Encode(map[string]any{"siteKey": key, "registrationEnabled": enabled})
 				})
 				const dist = "../../qiezi_front/dist"
 				mux.HandleFunc("GET /manage/", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, dist+"/index.html") })
@@ -76,8 +74,8 @@ func TestFrontend(t *testing.T) {
 				t.Cleanup(server.Close)
 				return server.URL
 			}
-			open := serve("")
-			closed := serve(open)
+			open := serve(true)
+			closed := serve(false)
 			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, "node", "testdata/frontend.cjs", open, closed, width, dir)

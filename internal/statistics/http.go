@@ -16,64 +16,25 @@ var (
 	crawler      = regexp.MustCompile(`(?i)googlebot|bingbot|yandex|baiduspider|360Spider|Sogou Spider|Bytespider|twitterbot|facebookexternalhit|rogerbot|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest/0\.|pinterestbot|slackbot|vkShare|W3C_Validator|whatsapp`)
 )
 
-type TrustedProxies []netip.Prefix
-
-func ParseProxies(value string) (TrustedProxies, error) {
-	var proxies TrustedProxies
-	if value == "" {
-		return nil, nil
-	}
-	for part := range strings.SplitSeq(value, ",") {
-		prefix, err := netip.ParsePrefix(strings.TrimSpace(part))
-		if err != nil {
-			return nil, err
-		}
-		proxies = append(proxies, prefix)
-	}
-	return proxies, nil
-}
-
-func (p TrustedProxies) contains(ip netip.Addr) bool {
-	for _, prefix := range p {
-		if prefix.Contains(ip) {
-			return true
+func clientIP(r *http.Request, behindProxy bool) netip.Addr {
+	if behindProxy {
+		// The last proxy must overwrite X-Forwarded-For or append its peer.
+		if values := r.Header.Values("X-Forwarded-For"); len(values) > 0 {
+			last := values[len(values)-1]
+			raw := strings.TrimSpace(last[strings.LastIndexByte(last, ',')+1:])
+			if ip, err := netip.ParseAddr(raw); err == nil && ip.Zone() == "" {
+				return ip.Unmap()
+			}
 		}
 	}
-	return false
-}
-
-func (p TrustedProxies) clientIP(r *http.Request) netip.Addr {
 	remote, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return netip.Addr{}
 	}
-	peer := remote.Addr().WithZone("").Unmap()
-	if !p.contains(peer) {
-		return peer
-	}
-	forwarded := r.Header.Values("X-Forwarded-For")
-	if len(forwarded) == 0 {
-		if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-IP"))); err == nil && ip.Zone() == "" {
-			return ip.Unmap()
-		}
-		return peer
-	}
-	// Walk from the nearest proxy and stop before any client-supplied prefix.
-	chain := strings.Split(strings.Join(forwarded, ","), ",")
-	for i := len(chain) - 1; i >= 0; i-- {
-		ip, err := netip.ParseAddr(strings.TrimSpace(chain[i]))
-		if err != nil || ip.Zone() != "" {
-			break
-		}
-		peer = ip.Unmap()
-		if !p.contains(peer) {
-			break
-		}
-	}
-	return peer
+	return remote.Addr().WithZone("").Unmap()
 }
 
-func (s *Store) RegisterRoutes(mux *http.ServeMux, proxies TrustedProxies) {
+func (s *Store) RegisterRoutes(mux *http.ServeMux, behindProxy bool) {
 	mux.HandleFunc("GET /qiezi/api/application/visit", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		fail := func(message string) {
@@ -114,7 +75,7 @@ func (s *Store) RegisterRoutes(mux *http.ServeMux, proxies TrustedProxies) {
 			return
 		}
 		notAdd = notAdd || r.Method == http.MethodHead
-		ip := proxies.clientIP(r)
+		ip := clientIP(r, behindProxy)
 		if !notAdd && !ip.IsValid() {
 			fail("系统异常，请稍后重试")
 			return

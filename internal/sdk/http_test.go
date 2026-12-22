@@ -50,7 +50,7 @@ func TestLegacyBrowser(t *testing.T) {
 	store.AddSite("test", 1)
 	mux := http.NewServeMux()
 	RegisterRoutes(mux)
-	store.RegisterRoutes(mux, nil)
+	store.RegisterRoutes(mux, false)
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	cmd := exec.CommandContext(ctx, "node", "testdata/browser.cjs", server.URL)

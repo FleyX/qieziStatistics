@@ -71,7 +71,7 @@ async function run(browser) {
   await page.locator('.stats').waitFor()
   assert.deepEqual(await page.locator('.metric b').allTextContents(), ['2', '1', '1'])
   await layout('home')
-  assert.ok((await copy('复制代码')).includes(open + '/qiezijs/'))
+  assert.ok((await copy('复制代码')).includes(closed + '/qiezijs/'))
   await page.locator('footer a').click()
   await page.locator('.stats').waitFor()
   assert.deepEqual(await page.locator('.metric b').allTextContents(), ['3', '1', '1'])
