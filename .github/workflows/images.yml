@@ -39,7 +39,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 回归测试发布条件
-        run: .github/scripts/test-release.sh
+        run: |
+          .github/scripts/test-release.sh
+          .github/scripts/test-publish.sh
       - name: 检查发布来源和版本
         id: release
         env:
@@ -110,17 +112,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y skopeo
-      - name: 登录两个镜像仓库
+      - name: 登录 GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
-          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          echo "$ACR_PASSWORD" | docker login registry.cn-hangzhou.aliyuncs.com -u "${ACR_USERNAME:?}" --password-stdin
-      - name: 发布、逐架构验收并核对版本与 latest
+      - name: 发布 GHCR、逐架构验收并核对版本与 latest
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           .github/scripts/publish.sh "$RUNNER_TEMP/image.tar" "$VERSION" \
-            "ghcr.io/${GITHUB_REPOSITORY,,}" registry.cn-hangzhou.aliyuncs.com/az3/qiezi
+            "ghcr.io/${GITHUB_REPOSITORY,,}"
